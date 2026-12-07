@@ -47,7 +47,8 @@
 - `src/components/admin/AdminWorkspace.vue`：管理員動態自定義欄位中心、請假/離職一鍵交接轉移與機密查閱稽核日誌。
 - `src/components/ai/AiCopilotDrawer.vue`：全站右下角懸浮 BizBoard AI 智慧對話框。
 
-## 3. 驗證指令
+## 3. 驗證與部署
 - 單元測試：`npm run test`
 - 型別檢查與建置：`npm run build`
 - 啟動開發預覽：`npm run dev`
+- GitHub Pages 自動部署：`.github/workflows/deploy-pages.yml`（搭配 `vite.config.ts` 之 `base: '/bizboard-ai-prototype/'`）
