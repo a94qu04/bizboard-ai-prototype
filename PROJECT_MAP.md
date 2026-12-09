@@ -47,7 +47,7 @@
 - `src/components/layout/VaultWatermark.vue`：特權角色（GM / PM / 採購）防拍浮水印。
 - `src/components/common/AddChannelModal.vue`：全站共用「＋ 新增合作通路 / 客戶」彈窗（統一 `max-h-[88vh] flex flex-col overflow-hidden` 搭配 `shrink-0 z-20` 固定置頂標題列與 `✕` 關閉鈕）。
 - `src/components/radar/RadarWorkspace.vue`：【雷達】版面收斂設計：預設僅展開「公司置頂公告」，「待辦雷達」、「檔期活動專案」、「新品」預設皆收合；每個標題前僅保留單一代表性 Icon；紅/黃/綠燈整併於單一「待辦雷達」卡片並於標題列右側顯示「待處理 X 件」（展開後依紅燈 ➔ 黃燈 ➔ 綠燈排序）；「新品」僅顯示標準牌價（移除各通路專屬價格）。
-- `src/components/products/ProductsWorkspace.vue`：【中台】工具列按鈕精簡為四字以內（`逆推計價`/`圖片裁切`/`Excel貼上`）、手機 `< 768px` 單排整合「搜尋欄 + 條碼圖示鈕 + 客戶/通路下拉選單」；表格左側商品名稱於手機端監聽 `@scroll` 實作「動態縮合凍結」：未達可視寬度 90%（`scrollLeft < clientWidth * 0.9`）維持正常標準寬度與完整資訊，滑動達 90% 以上（`scrollLeft >= clientWidth * 0.9`）切換為 `sticky left-0 z-10` 極窄 `10vw` 凍結模式（`text-[10px] leading-tight line-clamp-2 break-words`），並鎖定列高 `h-[92px]` 不變形、超出部分以 `...` 截斷。
+- `src/components/products/ProductsWorkspace.vue`：【中台】工具列按鈕精簡為四字以內（`逆推計價`/`圖片裁切`/`Excel貼上`）、手機 `< 768px` 單排整合「搜尋欄 + 條碼圖示鈕 + 客戶/通路下拉選單」；表格左側商品名稱於手機端監聽 `@scroll` 實作「跟隨手指線性漸進縮窄凍結」：即時計算 `currentNameWidth = Math.max(clientWidth * 0.1, clientWidth * 0.42 - scrollLeft)` 並直接綁定 `:style` 無延遲跟手縮窄（下限 10%），漸窄時自動縮小字級換行（`text-[10px] leading-tight line-clamp-2 break-words`），鎖定列高 `h-[92px]` 不變形、超出部分以 `...` 截斷。
 - `src/components/products/ProductDetailModal.vue`：商品主檔/規格完整彈窗與「⚙️ 設定顯示欄位」持久化勾選面板（已修復頂部防裁切與滑動）。
 - `src/components/products/ReversePricingModal.vue`：通路費用逆推計價試算器（依權限過濾通路、已修復頂部防裁切與滑動）。
 - `src/components/products/ImageSlicerModal.vue`：長圖連續切片模擬器（已修復頂部防裁切與滑動）。

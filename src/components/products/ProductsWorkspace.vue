@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   Barcode,
   Calculator,
@@ -55,14 +55,53 @@ const activeProductModal = ref<{
 } | null>(null)
 
 const editingPriceTarget = ref<{ productId: string; channelKey: string; price: number } | null>(null)
-const isTableScrolled = ref(false)
+const tableContainerRef = ref<HTMLElement | null>(null)
+const isMobileViewport = ref(typeof window !== 'undefined' ? window.innerWidth < 768 : false)
+const tableClientWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 375)
+const tableScrollLeft = ref(0)
+
+function syncViewportMetrics() {
+  if (typeof window === 'undefined') return
+  isMobileViewport.value = window.innerWidth < 768
+  if (tableContainerRef.value && tableContainerRef.value.clientWidth > 0) {
+    tableClientWidth.value = tableContainerRef.value.clientWidth
+  } else {
+    tableClientWidth.value = window.innerWidth
+  }
+}
 
 function handleTableScroll(event: Event) {
   const el = event.target as HTMLElement | null
   if (!el) return
-  const isCollapsed = el.scrollLeft >= el.clientWidth * 0.9
-  isTableScrolled.value = isCollapsed
+  if (el.clientWidth > 0) {
+    tableClientWidth.value = el.clientWidth
+  }
+  tableScrollLeft.value = el.scrollLeft
 }
+
+// 手機小螢幕 (< 768px) 商品名稱欄即時線性寬度：滑多少減多少，下限為可視寬度 10%
+const mobileInitialNameWidth = computed(() => Math.round(tableClientWidth.value * 0.42))
+const mobileMinNameWidth = computed(() => Math.round(tableClientWidth.value * 0.1))
+const currentNameWidth = computed(() =>
+  Math.max(mobileMinNameWidth.value, Math.round(mobileInitialNameWidth.value - tableScrollLeft.value))
+)
+const isMobileNameNarrow = computed(
+  () => isMobileViewport.value && currentNameWidth.value < mobileInitialNameWidth.value * 0.78
+)
+const stickyNameColStyle = computed(() => {
+  if (!isMobileViewport.value) return undefined
+  const w = `${currentNameWidth.value}px`
+  return { width: w, minWidth: w, maxWidth: w }
+})
+
+onMounted(() => {
+  syncViewportMetrics()
+  window.addEventListener('resize', syncViewportMetrics)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncViewportMetrics)
+})
 
 const displayedChannels = computed(() => {
   // 預設停留在「-------」時，不顯示任何通路專屬價格欄位，僅維持乾淨的商品基礎資訊
@@ -291,8 +330,9 @@ function typeLabel(type: ProductResolvedView['type']): string {
       <span class="text-[11px] opacity-75">提示：點擊任一「商品主檔 / 規格」可開啟完整產品資訊彈窗</span>
     </div>
 
-    <!-- 核心類試算表（手機 < 768px 監聽 @scroll：滑動未達可視寬度 90% 維持完整寬度，達 90% 以上切換左側品名 10vw 極窄凍結） -->
+    <!-- 核心類試算表（手機 < 768px 監聽 @scroll：商品名稱欄隨手指滑動線性漸進縮窄，下限 10%，列高嚴格鎖定） -->
     <div
+      ref="tableContainerRef"
       class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"
       @scroll.passive="handleTableScroll"
     >
@@ -300,15 +340,19 @@ function typeLabel(type: ProductResolvedView['type']): string {
         <thead class="border-b border-slate-200 bg-slate-50 text-slate-600">
           <tr>
             <th
-              class="sticky left-0 z-20 bg-slate-50 font-semibold transition-all duration-150 md:static md:w-auto md:min-w-0 md:max-w-none md:border-r-0 md:px-4 md:py-3 md:shadow-none"
-              :class="
-                isTableScrolled
-                  ? 'w-[10vw] min-w-[10vw] max-w-[10vw] border-r border-slate-200 px-1 py-2.5 shadow-[2px_0_6px_-3px_rgba(15,23,42,0.18)]'
-                  : 'min-w-[210px] px-4 py-3'
-              "
+              class="sticky left-0 z-20 overflow-hidden bg-slate-50 font-semibold md:static md:w-auto md:min-w-0 md:max-w-none md:border-r-0 md:px-4 md:py-3 md:shadow-none"
+              :style="stickyNameColStyle"
+              :class="[
+                tableScrollLeft > 0
+                  ? 'border-r border-slate-200 shadow-[2px_0_6px_-3px_rgba(15,23,42,0.18)]'
+                  : '',
+                isMobileNameNarrow ? 'px-1 py-2.5' : 'px-3 py-3',
+              ]"
             >
-              <span v-if="isTableScrolled" class="block truncate text-[10px] leading-tight md:hidden">品名</span>
-              <span :class="isTableScrolled ? 'hidden md:inline' : 'inline'">商品主檔 / 規格（點擊開彈窗）</span>
+              <span v-if="isMobileNameNarrow" class="block truncate text-[10px] leading-tight md:hidden">品名</span>
+              <span :class="isMobileNameNarrow ? 'hidden md:inline' : 'block truncate md:inline'">
+                商品主檔 / 規格（點擊開彈窗）
+              </span>
             </th>
             <th class="px-3 py-3 font-semibold">多倉可售 / BOM 短板</th>
             <th class="px-3 py-3 text-right font-semibold">建議牌價</th>
@@ -344,26 +388,27 @@ function typeLabel(type: ProductResolvedView['type']): string {
             class="h-[92px] transition hover:bg-slate-50/80 md:h-auto"
             :class="p.isPriceFrozen ? 'bg-sky-50/50' : ''"
           >
-            <!-- 商品主檔（手機 < 768px：scrollLeft < clientWidth * 0.9 維持標準完整資訊；>= 90% 動態縮合凍結為 10vw 且鎖定列高不變） -->
+            <!-- 商品主檔（手機 < 768px：跟隨手指線性漸進縮窄至最低 10%，文字自動縮小換行並嚴格鎖定列高不變） -->
             <td
-              class="sticky left-0 z-10 align-middle transition-all duration-150 md:static md:w-auto md:min-w-0 md:max-w-none md:border-r-0 md:px-4 md:py-3.5 md:shadow-none"
+              class="sticky left-0 z-10 overflow-hidden align-middle md:static md:w-auto md:min-w-0 md:max-w-none md:border-r-0 md:px-4 md:py-3.5 md:shadow-none"
+              :style="stickyNameColStyle"
               :class="[
                 p.isPriceFrozen ? 'bg-sky-50 dark:bg-sky-950' : 'bg-white',
-                isTableScrolled
-                  ? 'w-[10vw] min-w-[10vw] max-w-[10vw] border-r border-slate-200 px-1 py-1.5 shadow-[2px_0_6px_-3px_rgba(15,23,42,0.18)]'
-                  : 'min-w-[210px] px-4 py-2',
+                tableScrollLeft > 0
+                  ? 'border-r border-slate-200 shadow-[2px_0_6px_-3px_rgba(15,23,42,0.18)]'
+                  : '',
+                isMobileNameNarrow ? 'px-1 py-1.5' : 'px-3 py-2',
               ]"
             >
               <button
                 type="button"
-                class="group block w-full overflow-hidden text-left md:max-h-none md:max-w-none md:overflow-visible"
-                :class="isTableScrolled ? 'max-h-[72px] max-w-[10vw]' : 'max-h-[76px]'"
+                class="group block max-h-[76px] w-full overflow-hidden text-left md:max-h-none md:overflow-visible"
                 :title="p.name"
                 @click="detailModalProduct = p"
               >
                 <div
                   class="flex-wrap items-center gap-1.5"
-                  :class="isTableScrolled ? 'hidden md:flex' : 'flex'"
+                  :class="isMobileNameNarrow ? 'hidden md:flex' : 'flex'"
                 >
                   <span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
                     {{ p.sku }}
@@ -380,32 +425,32 @@ function typeLabel(type: ProductResolvedView['type']): string {
                 </div>
                 <div
                   class="flex items-center gap-1 font-bold text-slate-900 group-hover:text-indigo-600 md:mt-1"
-                  :class="isTableScrolled ? 'mt-0' : 'mt-1'"
+                  :class="isMobileNameNarrow ? 'mt-0' : 'mt-1'"
                 >
                   <span
                     :class="
-                      isTableScrolled
+                      isMobileNameNarrow
                         ? 'line-clamp-2 max-h-[2.6em] overflow-hidden break-words [overflow-wrap:anywhere] text-[10px] leading-tight md:line-clamp-none md:max-h-none md:overflow-visible md:text-xs md:leading-normal'
-                        : 'text-xs leading-snug'
+                        : 'line-clamp-2 text-xs leading-snug md:line-clamp-none'
                     "
                   >
                     {{ p.name }}
                   </span>
                   <Info
                     class="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-indigo-600"
-                    :class="isTableScrolled ? 'hidden md:inline-block' : 'inline-block'"
+                    :class="isMobileNameNarrow ? 'hidden md:inline-block' : 'inline-block'"
                   />
                 </div>
                 <div
                   class="mt-0.5 truncate text-[11px] text-slate-500 md:whitespace-normal"
-                  :class="isTableScrolled ? 'hidden md:block' : 'block'"
+                  :class="isMobileNameNarrow ? 'hidden md:block' : 'block'"
                 >
                   {{ p.specSummary }}
                 </div>
                 <div
                   v-if="p.nearExpiryBatch"
-                  class="mt-1 rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900"
-                  :class="isTableScrolled ? 'hidden md:inline-block' : 'inline-block'"
+                  class="mt-1 truncate rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900"
+                  :class="isMobileNameNarrow ? 'hidden md:inline-block' : 'inline-block max-w-full'"
                 >
                   ⚠️ 近效期 {{ p.nearExpiryBatch.batchNo }}：剩 {{ p.nearExpiryBatch.daysRemaining }} 天
                 </div>
