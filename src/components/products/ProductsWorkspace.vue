@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   Barcode,
   Calculator,
@@ -26,8 +26,22 @@ const store = useBizBoardStore()
 
 const searchQuery = ref('')
 const typeFilter = ref<'all' | 'physical' | 'service' | 'software' | 'bom_bundle'>('all')
-// 客戶/通路下拉選單：最頂端預設空白選項 "" (------)、中間所有合作通路、最底部 "all" (全部通路)
+// 客戶/通路下拉選單：最頂端預設空白選項 "" (-------)、中間為當前使用者有權限檢視的通路、最底部 "all" (全部通路)
 const selectedChannelFilter = ref<string>('')
+
+// 切換角色時，若原選定通路已不在管轄範圍內，自動重置回預設空白 (-------)
+watch(
+  () => store.activeRole,
+  () => {
+    if (
+      selectedChannelFilter.value &&
+      selectedChannelFilter.value !== 'all' &&
+      !store.accessibleCustomers.some((c) => c.channelKey === selectedChannelFilter.value)
+    ) {
+      selectedChannelFilter.value = ''
+    }
+  }
+)
 
 const showReverseModal = ref(false)
 const reverseInitialProductId = ref<string | undefined>(undefined)
@@ -43,20 +57,25 @@ const activeProductModal = ref<{
 const editingPriceTarget = ref<{ productId: string; channelKey: string; price: number } | null>(null)
 
 const displayedChannels = computed(() => {
+  // 預設停留在「-------」時，不顯示任何通路專屬價格欄位，僅維持乾淨的商品基礎資訊
+  if (!selectedChannelFilter.value) {
+    return []
+  }
   if (selectedChannelFilter.value === 'all') {
-    return store.customers
+    return store.accessibleCustomers
   }
-  if (selectedChannelFilter.value) {
-    const found = store.customers.find((c) => c.channelKey === selectedChannelFilter.value)
-    return found ? [found] : store.customers.slice(0, 2)
-  }
-  // 預設未選（------）時顯示前 2 個主力通路，避免表格過度橫向捲動
-  return store.customers.slice(0, 2)
+  const found = store.accessibleCustomers.find(
+    (c) => c.channelKey === selectedChannelFilter.value
+  )
+  return found ? [found] : []
 })
 
 const selectedSingleCustomer = computed(() => {
   if (!selectedChannelFilter.value || selectedChannelFilter.value === 'all') return null
-  return store.customers.find((c) => c.channelKey === selectedChannelFilter.value) ?? null
+  return (
+    store.accessibleCustomers.find((c) => c.channelKey === selectedChannelFilter.value) ??
+    null
+  )
 })
 
 const filteredProducts = computed(() => {
@@ -126,18 +145,24 @@ function typeLabel(type: ProductResolvedView['type']): string {
     <!-- 工具列：客戶/通路篩選器、搜尋、條碼掃描、三大中台引擎按鈕 -->
     <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div class="flex flex-wrap items-center gap-2">
-        <!-- 客戶 / 通路清單下拉選單（嚴格順序：------ -> 所有合作通路 -> 全部通路） -->
+        <!-- 客戶 / 通路清單下拉選單（依使用者管轄權限過濾；預設 ------- 不顯示通路價） -->
         <div class="flex items-center gap-1.5">
           <label class="text-xs font-bold text-slate-600">客戶 / 通路：</label>
           <select
             v-model="selectedChannelFilter"
             class="rounded-lg border border-indigo-300 bg-indigo-50/50 px-2.5 py-2 text-xs font-semibold text-indigo-950 focus:border-indigo-500 focus:outline-none"
           >
-            <option value="">------</option>
-            <option v-for="c in store.customers" :key="c.id" :value="c.channelKey">
+            <option value="">-------</option>
+            <option
+              v-for="c in store.accessibleCustomers"
+              :key="c.id"
+              :value="c.channelKey"
+            >
               {{ c.name }}
             </option>
-            <option value="all">全部通路（All）</option>
+            <option v-if="store.accessibleCustomers.length > 0" value="all">
+              {{ store.hasAllChannelsAccess ? '全部通路（All）' : '全部負責通路（All）' }}
+            </option>
           </select>
         </div>
 

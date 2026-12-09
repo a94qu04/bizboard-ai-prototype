@@ -144,6 +144,15 @@ export interface CustomFieldSchema {
   createdBy: string
 }
 
+export type ThemeMode = 'light' | 'dark'
+
+export interface UserTaskState {
+  archivedTaskIds: string[]
+  deletedTaskIds: string[]
+}
+
+export type UserTaskStateMap = Record<string, UserTaskState>
+
 export type WorkspaceTab = 'radar' | 'products' | 'tasks' | 'crm' | 'admin'
 
 export interface Announcement {
@@ -264,12 +273,21 @@ export interface TaskItem {
   reviewNotes?: string
 }
 
+export interface CrmMeetingMeta {
+  dateTime: string
+  location: string
+  attendees: string
+  decisions?: string
+  nextFollowUpDate?: string
+}
+
 export interface CrmTimelineEntry {
   id: string
   date: string
   author: string
-  type: 'visit' | 'negotiation' | 'contract' | 'promo'
+  type: 'visit' | 'negotiation' | 'contract' | 'promo' | 'meeting'
   summary: string
+  meetingMeta?: CrmMeetingMeta
 }
 
 export interface CompetitorAlert {

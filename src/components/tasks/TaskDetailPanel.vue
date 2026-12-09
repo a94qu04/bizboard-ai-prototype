@@ -17,6 +17,8 @@ import type { TaskItem } from '@/types/domain'
 const props = defineProps<{
   task: TaskItem
   isEditing: boolean
+  groupSurface?: boolean
+  embedded?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -117,7 +119,15 @@ function handleReview(decision: 'approved' | 'rejected') {
 </script>
 
 <template>
-  <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+  <div
+    :class="
+      props.embedded
+        ? 'p-4'
+        : props.groupSurface
+        ? 'rounded-2xl border-2 border-indigo-400 bg-indigo-50/90 p-5 shadow-md dark:border-indigo-500 dark:bg-indigo-950/60'
+        : 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm'
+    "
+  >
     <!-- 編輯模式表單 -->
     <div v-if="props.isEditing" class="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 text-xs">
       <div class="font-bold text-indigo-950">✏️ 編輯任務卡片</div>
@@ -218,7 +228,7 @@ function handleReview(decision: 'approved' | 'rejected') {
 
         <!-- 主管核准售價調整輸入框與即時連動試算 -->
         <div
-          v-if="props.task.status === 'pending' && !props.task.isDeleted"
+          v-if="props.task.status === 'pending' && !store.isTaskDeleted(props.task.id)"
           class="space-y-3 rounded-xl border p-4"
           :class="adjustedSim.isBelowFloor ? 'border-rose-300 bg-rose-50/70' : 'border-indigo-200 bg-indigo-50/40'"
         >

@@ -61,9 +61,9 @@ async function handleShareCard() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-    <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+  <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-sm sm:items-center">
+    <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+      <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
         <div>
           <h3 class="text-base font-bold text-slate-900">{{ product.name }}</h3>
           <p class="font-mono text-xs text-slate-500">SKU: {{ product.sku }} ｜ EAN: {{ product.ean }}</p>

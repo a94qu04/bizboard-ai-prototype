@@ -16,14 +16,20 @@ const contactEmail = ref('')
 const imageWidth = ref(1000)
 const imageHeight = ref(1000)
 const imageFormat = ref<'JPG' | 'PNG' | 'WebP'>('JPG')
-const ownerId = ref<string>(SALES_STAFF_LIST[0].id)
+const ownerId = ref<string>(
+  !store.hasAllChannelsAccess
+    ? store.currentUser.id
+    : SALES_STAFF_LIST[0].id
+)
 
 function handleSubmit() {
   if (!name.value.trim()) {
     store.showToast('請輸入通路 / 客戶名稱')
     return
   }
-  const owner = SALES_STAFF_LIST.find((s) => s.id === ownerId.value) ?? SALES_STAFF_LIST[0]
+  const owner = !store.hasAllChannelsAccess
+    ? { id: store.currentUser.id, name: store.currentUser.name }
+    : SALES_STAFF_LIST.find((s) => s.id === ownerId.value) ?? SALES_STAFF_LIST[0]
   const created = store.addCustomerChannel({
     name: name.value,
     channelType: channelType.value,
@@ -43,9 +49,9 @@ function handleSubmit() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-    <div class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+  <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-sm sm:items-center">
+    <div class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+      <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
         <div class="flex items-center gap-2">
           <Building2 class="h-5 w-5 text-indigo-600" />
           <h3 class="text-base font-bold text-slate-900">＋ 新增合作通路 / 客戶</h3>
@@ -105,7 +111,11 @@ function handleSubmit() {
           </div>
           <div>
             <label class="font-semibold text-slate-700">指派負責業務</label>
-            <select v-model="ownerId" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+            <select
+              v-model="ownerId"
+              :disabled="!store.hasAllChannelsAccess"
+              class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 disabled:opacity-70"
+            >
               <option v-for="s in SALES_STAFF_LIST" :key="s.id" :value="s.id">{{ s.label }}</option>
             </select>
           </div>

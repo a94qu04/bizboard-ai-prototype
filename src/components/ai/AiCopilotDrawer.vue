@@ -111,7 +111,7 @@ function simulateVoiceInput() {
   <button
     v-if="!isOpen"
     type="button"
-    class="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3.5 text-sm font-bold text-white shadow-xl transition hover:scale-105"
+    class="fixed bottom-20 right-4 z-40 flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 text-xs font-bold text-white shadow-xl transition hover:scale-105 md:bottom-6 md:right-6 md:px-5 md:py-3.5 md:text-sm"
     @click="isOpen = true"
   >
     <Bot class="h-5 w-5" />
@@ -121,7 +121,7 @@ function simulateVoiceInput() {
   <!-- 懸浮抽屜對話框 -->
   <div
     v-else
-    class="fixed bottom-5 right-5 z-50 flex h-[560px] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+    class="fixed bottom-20 right-3 z-50 flex h-[min(560px,calc(100vh-7rem))] w-[380px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 md:bottom-5 md:right-5"
   >
     <!-- Header -->
     <div class="flex items-center justify-between bg-gradient-to-r from-slate-900 to-indigo-900 px-4 py-3 text-white">

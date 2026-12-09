@@ -16,7 +16,7 @@ const selectedProductId = ref<string>(props.initialProductId || 'p-lutein')
 const selectedChannelKey = ref<string>(
   props.initialChannelKey && props.initialChannelKey !== 'all'
     ? props.initialChannelKey
-    : store.customers[0]?.channelKey ?? 'momo'
+    : store.accessibleCustomers[0]?.channelKey ?? 'momo'
 )
 const targetNetTwd = ref<number>(100)
 const taxRatePercent = ref<number>(5)
@@ -105,9 +105,9 @@ function submitCalculatedPrice(forceApprovalTask: boolean) {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-    <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+  <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-sm sm:items-center">
+    <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+      <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
         <div class="flex items-center gap-2">
           <Calculator class="h-5 w-5 text-indigo-600" />
           <h3 class="text-base font-bold text-slate-900">通路費用逆推計價試算器</h3>
@@ -125,7 +125,7 @@ function submitCalculatedPrice(forceApprovalTask: boolean) {
               v-model="selectedChannelKey"
               class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
             >
-              <option v-for="c in store.customers" :key="c.id" :value="c.channelKey">
+              <option v-for="c in store.accessibleCustomers" :key="c.id" :value="c.channelKey">
                 {{ c.name }}
               </option>
             </select>

@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest'
 import {
   canAccessVault,
   canReadCustomField,
+  canViewAllChannels,
+  filterAccessibleCustomers,
   filterProductVaultRecord,
   filterVisibleFieldSchemas,
 } from '@/core/aclFilter'
-import type { CustomFieldSchema, ProductCostVault } from '@/types/domain'
+import type {
+  CustomerAccount,
+  CustomFieldSchema,
+  ProductCostVault,
+} from '@/types/domain'
 
 const sampleVault: ProductCostVault = {
   productId: 'p-1',
@@ -90,5 +96,41 @@ describe('aclFilter 雙 Schema 權限隔離引擎', () => {
     expect(canReadCustomField(whitelistedSchema, 'senior_sales', 'u-sales-1')).toBe(
       true
     )
+  })
+
+  it('通路管轄權限：主管與管理層可見全部通路，一般業務僅見自己負責之通路', () => {
+    expect(canViewAllChannels('gm')).toBe(true)
+    expect(canViewAllChannels('pm')).toBe(true)
+    expect(canViewAllChannels('purchasing')).toBe(true)
+    expect(canViewAllChannels('sales_manager')).toBe(true)
+
+    expect(canViewAllChannels('senior_sales')).toBe(false)
+    expect(canViewAllChannels('sales_specialist')).toBe(false)
+    expect(canViewAllChannels('channel_sales')).toBe(false)
+
+    const mockCustomers = [
+      { id: 'c1', channelKey: 'momo', name: 'Momo', ownerId: 'u-sales-1' },
+      { id: 'c2', channelKey: 'kangjie', name: '康捷', ownerId: 'u-sales-2' },
+      { id: 'c3', channelKey: 'pchome', name: 'PChome', ownerId: 'u-sales-3' },
+    ] as CustomerAccount[]
+
+    expect(filterAccessibleCustomers(mockCustomers, 'gm', 'u-gm')).toHaveLength(3)
+    expect(
+      filterAccessibleCustomers(mockCustomers, 'sales_manager', 'u-sm')
+    ).toHaveLength(3)
+
+    const mingList = filterAccessibleCustomers(
+      mockCustomers,
+      'senior_sales',
+      'u-sales-1'
+    )
+    expect(mingList.map((c) => c.id)).toEqual(['c1'])
+
+    const meilingList = filterAccessibleCustomers(
+      mockCustomers,
+      'sales_specialist',
+      'u-sales-2'
+    )
+    expect(meilingList.map((c) => c.id)).toEqual(['c2'])
   })
 })

@@ -1,9 +1,39 @@
 import { ROLE_PERMISSIONS } from '@/config/roles'
 import type {
+  CustomerAccount,
   CustomFieldSchema,
   ProductCostVault,
   RoleId,
 } from '@/types/domain'
+
+const FRONT_LINE_SALES_ROLES: RoleId[] = [
+  'senior_sales',
+  'sales_specialist',
+  'channel_sales',
+]
+
+/**
+ * 判斷指定角色是否具備檢視全部合作通路的權限
+ * 總經理、產品經理、採購、業務經理（及支援角色）可檢視全部通路；
+ * 一般前線業務（資深業務、業務專員、通路業務）僅能檢視自己負責/管轄的通路
+ */
+export function canViewAllChannels(role: RoleId): boolean {
+  return !FRONT_LINE_SALES_ROLES.includes(role)
+}
+
+/**
+ * 依使用者職級與管轄權限過濾可見的合作通路 / 客戶清單
+ */
+export function filterAccessibleCustomers(
+  customers: CustomerAccount[],
+  role: RoleId,
+  userId: string
+): CustomerAccount[] {
+  if (canViewAllChannels(role)) {
+    return customers
+  }
+  return customers.filter((c) => c.ownerId === userId)
+}
 
 /**
  * 判斷指定角色是否具備 finance_vault 機密保險庫存取權限

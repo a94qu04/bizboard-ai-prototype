@@ -16,9 +16,19 @@ import {
 } from '@/config/seedData'
 import {
   canAccessVault,
+  canViewAllChannels,
+  filterAccessibleCustomers,
   filterProductVaultRecord,
   filterVisibleFieldSchemas,
 } from '@/core/aclFilter'
+import {
+  getUserThemeStorageKey,
+  isTaskArchivedForUser,
+  isTaskDeletedForUser,
+  restoreUserTaskState,
+  softDeleteUserTask,
+  toggleUserArchiveTask,
+} from '@/core/userTaskStateEngine'
 import {
   calculateBomAvailability,
   calculateProductStockSummary,
@@ -40,6 +50,8 @@ import type {
   RoleId,
   StockReservation,
   TaskItem,
+  ThemeMode,
+  UserTaskStateMap,
   WarehouseInventory,
   WorkspaceTab,
 } from '@/types/domain'
@@ -48,6 +60,7 @@ const STORAGE_PUBLIC_KEY = 'bizboard_schema_public_v2'
 const STORAGE_VAULT_KEY = 'bizboard_schema_finance_vault_v2'
 const STORAGE_ROLE_KEY = 'bizboard_active_role_v2'
 const STORAGE_DETAIL_FIELDS_KEY = 'bizboard_product_detail_fields_v1'
+const STORAGE_USER_TASK_STATES_KEY = 'bizboard_user_task_states_v1'
 
 export const DEFAULT_PRODUCT_DETAIL_FIELDS = [
   'manufacturerModel',
@@ -106,6 +119,29 @@ export const useBizBoardStore = defineStore('bizboard', () => {
   const productDetailVisibleFields = ref<string[]>(
     loadJson<string[]>(STORAGE_DETAIL_FIELDS_KEY, [...DEFAULT_PRODUCT_DETAIL_FIELDS])
   )
+
+  // 個別使用者獨立的任務封存/刪除狀態（userTaskStates[userId]）
+  const userTaskStates = ref<UserTaskStateMap>(
+    loadJson<UserTaskStateMap>(STORAGE_USER_TASK_STATES_KEY, {})
+  )
+
+  function loadThemeForUser(userId: string): ThemeMode {
+    try {
+      const saved = localStorage.getItem(getUserThemeStorageKey(userId))
+      return saved === 'dark' ? 'dark' : 'light'
+    } catch {
+      return 'light'
+    }
+  }
+
+  function applyThemeToDocument(theme: ThemeMode) {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+    }
+  }
+
+  const currentTheme = ref<ThemeMode>(loadThemeForUser(DEMO_USERS[activeRole.value].id))
+  applyThemeToDocument(currentTheme.value)
 
   const initialPublic = loadJson<PublicSchemaSnapshot>(STORAGE_PUBLIC_KEY, {
     products: structuredClone(SEED_PUBLIC_PRODUCTS),
@@ -179,7 +215,20 @@ export const useBizBoardStore = defineStore('bizboard', () => {
 
   watch(activeRole, (role) => {
     localStorage.setItem(STORAGE_ROLE_KEY, JSON.stringify(role))
+    // 切換角色時自動載入該角色專屬深淺色介面記憶
+    const userId = DEMO_USERS[role].id
+    const nextTheme = loadThemeForUser(userId)
+    currentTheme.value = nextTheme
+    applyThemeToDocument(nextTheme)
   })
+
+  watch(
+    userTaskStates,
+    (val) => {
+      localStorage.setItem(STORAGE_USER_TASK_STATES_KEY, JSON.stringify(val))
+    },
+    { deep: true }
+  )
 
   watch(
     productDetailVisibleFields,
@@ -192,6 +241,34 @@ export const useBizBoardStore = defineStore('bizboard', () => {
   const currentUser = computed(() => DEMO_USERS[activeRole.value])
   const currentPermission = computed(() => ROLE_PERMISSIONS[activeRole.value])
   const hasVaultAccess = computed(() => canAccessVault(activeRole.value))
+  const hasAllChannelsAccess = computed(() => canViewAllChannels(activeRole.value))
+
+  /**
+   * 依當前登入角色管轄權限過濾後的合作通路 / 客戶清單
+   */
+  const accessibleCustomers = computed<CustomerAccount[]>(() =>
+    filterAccessibleCustomers(customers.value, activeRole.value, currentUser.value.id)
+  )
+
+  function isTaskArchived(taskId: string): boolean {
+    return isTaskArchivedForUser(userTaskStates.value, currentUser.value.id, taskId)
+  }
+
+  function isTaskDeleted(taskId: string): boolean {
+    return isTaskDeletedForUser(userTaskStates.value, currentUser.value.id, taskId)
+  }
+
+  function toggleTheme() {
+    const next: ThemeMode = currentTheme.value === 'dark' ? 'light' : 'dark'
+    currentTheme.value = next
+    localStorage.setItem(getUserThemeStorageKey(currentUser.value.id), next)
+    applyThemeToDocument(next)
+    showToast(
+      next === 'dark'
+        ? `🌙 已為「${currentUser.value.name}」切換為深色模式並記憶`
+        : `☀️ 已為「${currentUser.value.name}」切換為淺色模式並記憶`
+    )
+  }
 
   /**
    * 動態同步的通路圖片裁切規格（自動包含所有新增通路）
@@ -303,7 +380,7 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     const alerts: RadarAlert[] = []
 
     tasks.value
-      .filter((t) => t.status === 'pending' && !t.isArchived && !t.isDeleted)
+      .filter((t) => t.status === 'pending' && !isTaskArchived(t.id) && !isTaskDeleted(t.id))
       .forEach((t) => {
         alerts.push({
           id: `rad-task-${t.id}`,
@@ -841,22 +918,36 @@ export const useBizBoardStore = defineStore('bizboard', () => {
   function softDeleteTask(taskId: string) {
     const task = tasks.value.find((t) => t.id === taskId)
     if (!task) return
-    task.isDeleted = true
-    appendAuditLog('刪除任務卡片', task.id, `移入回收區：${task.title}`, 'warning')
-    showToast('🗑️ 已移入回收區（可至回收區點擊復原）')
+    userTaskStates.value = softDeleteUserTask(
+      userTaskStates.value,
+      currentUser.value.id,
+      taskId
+    )
+    appendAuditLog(
+      '刪除任務卡片（個人視圖）',
+      task.id,
+      `${currentUser.value.name} 將任務移入個人回收區：${task.title}`,
+      'warning'
+    )
+    showToast('🗑️ 已移入您的個人回收區（不影響其他同事，可隨時復原）')
   }
 
   function restoreTask(taskId: string) {
     const task = tasks.value.find((t) => t.id === taskId)
     if (!task) return
-    if (task.isDeleted) {
-      task.isDeleted = false
-      showToast('↩️ 已從回收區還原該任務卡片')
+    const result = restoreUserTaskState(
+      userTaskStates.value,
+      currentUser.value.id,
+      taskId
+    )
+    if (result.restoredFrom === 'deleted') {
+      userTaskStates.value = result.nextStates
+      showToast('↩️ 已從個人回收區還原該任務卡片')
       return
     }
-    if (task.isArchived) {
-      task.isArchived = false
-      showToast('↩️ 已解除封存並移回進行中列表')
+    if (result.restoredFrom === 'archived') {
+      userTaskStates.value = result.nextStates
+      showToast('↩️ 已解除個人封存並移回進行中列表')
       return
     }
     if (task.previousSnapshot) {
@@ -873,14 +964,23 @@ export const useBizBoardStore = defineStore('bizboard', () => {
   function toggleArchiveTask(taskId: string) {
     const task = tasks.value.find((t) => t.id === taskId)
     if (!task) return
-    task.isArchived = !task.isArchived
+    const result = toggleUserArchiveTask(
+      userTaskStates.value,
+      currentUser.value.id,
+      taskId
+    )
+    userTaskStates.value = result.nextStates
     appendAuditLog(
-      task.isArchived ? '封存任務卡片' : '取消封存任務',
+      result.archived ? '封存任務卡片（個人視圖）' : '取消封存任務（個人視圖）',
       task.id,
-      task.title,
+      `${currentUser.value.name}：${task.title}`,
       'info'
     )
-    showToast(task.isArchived ? '📦 已封存至歷史封存分頁' : '↩️ 已移回日常待辦')
+    showToast(
+      result.archived
+        ? '📦 已封存至您的個人封存分頁（不影響其他同事）'
+        : '↩️ 已移回您的日常待辦'
+    )
   }
 
   function toggleSalesChecklist(
@@ -959,6 +1059,49 @@ export const useBizBoardStore = defineStore('bizboard', () => {
       cust.currentRevenueTwd += payload.addRevenueTwd
     }
     showToast(`📝 已新增「${cust.name}」拜訪與合約進度紀錄`)
+  }
+
+  function addCustomerMeetingRecord(
+    customerId: string,
+    payload: {
+      dateTime: string
+      location: string
+      attendees: string
+      summary?: string
+      decisions?: string
+      nextFollowUpDate?: string
+    }
+  ): { ok: boolean; message?: string } {
+    if (!payload.dateTime.trim() || !payload.location.trim() || !payload.attendees.trim()) {
+      return { ok: false, message: '請填寫必填欄位：日期時間、地點與與會人員。' }
+    }
+    const cust = customers.value.find((c) => c.id === customerId)
+    if (!cust) return { ok: false, message: '找不到對應的客戶資料。' }
+
+    const formattedDate = payload.dateTime.replace('T', ' ')
+    cust.timeline.unshift({
+      id: `tl-mtg-${Date.now()}`,
+      date: formattedDate.slice(0, 10),
+      author: currentUser.value.name,
+      type: 'meeting',
+      summary: payload.summary?.trim() || `於「${payload.location.trim()}」召開客戶會議`,
+      meetingMeta: {
+        dateTime: formattedDate,
+        location: payload.location.trim(),
+        attendees: payload.attendees.trim(),
+        decisions: payload.decisions?.trim() || undefined,
+        nextFollowUpDate: payload.nextFollowUpDate?.trim() || undefined,
+      },
+    })
+    cust.silentDays = 0
+    appendAuditLog(
+      '新增客戶會議記錄',
+      cust.name,
+      `時間：${formattedDate}｜地點：${payload.location.trim()}｜與會：${payload.attendees.trim()}`,
+      'info'
+    )
+    showToast(`🗓️ 已新增「${cust.name}」會議記錄並加入互動時間軸`)
+    return { ok: true }
   }
 
   function addCustomFieldSchema(payload: Omit<CustomFieldSchema, 'id' | 'createdAt' | 'createdBy'>) {
@@ -1111,6 +1254,7 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     localStorage.removeItem(STORAGE_PUBLIC_KEY)
     localStorage.removeItem(STORAGE_VAULT_KEY)
     localStorage.removeItem(STORAGE_DETAIL_FIELDS_KEY)
+    localStorage.removeItem(STORAGE_USER_TASK_STATES_KEY)
     publicProducts.value = structuredClone(SEED_PUBLIC_PRODUCTS)
     warehouses.value = structuredClone(SEED_WAREHOUSES)
     reservations.value = structuredClone(SEED_RESERVATIONS)
@@ -1123,6 +1267,7 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     auditLogs.value = structuredClone(SEED_AUDIT_LOGS)
     financeVaultCosts.value = structuredClone(SEED_VAULT_COSTS)
     productDetailVisibleFields.value = [...DEFAULT_PRODUCT_DETAIL_FIELDS]
+    userTaskStates.value = {}
     showToast('🔄 已重置所有雙 Schema 模擬範例資料')
   }
 
@@ -1131,9 +1276,13 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     activeTab,
     focusedTaskId,
     toastMessage,
+    currentTheme,
     currentUser,
     currentPermission,
     hasVaultAccess,
+    hasAllChannelsAccess,
+    accessibleCustomers,
+    userTaskStates,
     productDetailVisibleFields,
     publicProducts,
     warehouses,
@@ -1151,6 +1300,9 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     radarAlerts,
     _systemVaultForRuleGuard: financeVaultCosts,
     switchRole,
+    toggleTheme,
+    isTaskArchived,
+    isTaskDeleted,
     navigateToTask,
     showToast,
     appendAuditLog,
@@ -1170,6 +1322,7 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     toggleMilestone,
     toggleCustomerMilestone,
     addCustomerTimelineEntry,
+    addCustomerMeetingRecord,
     addCustomFieldSchema,
     updateCustomFieldSchema,
     deleteCustomFieldSchema,

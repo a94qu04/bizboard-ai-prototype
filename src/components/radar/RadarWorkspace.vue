@@ -1,17 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import {
-  AlertTriangle,
   ArrowRight,
   Bell,
   CalendarRange,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Flame,
   Megaphone,
   Rocket,
-  TrendingUp,
 } from 'lucide-vue-next'
 import { useBizBoardStore } from '@/stores/useBizBoardStore'
 import type { RadarAlert } from '@/types/domain'
@@ -19,6 +15,11 @@ import type { RadarAlert } from '@/types/domain'
 const store = useBizBoardStore()
 const levelFilter = ref<'all' | 'red' | 'amber' | 'green'>('all')
 const expandedLaunchId = ref<string | null>(null)
+const showWeeklySummary = ref(false)
+
+const promoSectionRef = ref<HTMLElement | null>(null)
+const launchSectionRef = ref<HTMLElement | null>(null)
+const radarSectionRef = ref<HTMLElement | null>(null)
 
 const filteredAlerts = computed(() => {
   if (levelFilter.value === 'all') return store.radarAlerts
@@ -32,19 +33,32 @@ const counts = computed(() => ({
 }))
 
 const weeklyReport = computed(() => {
-  const activeTasks = store.tasks.filter((t) => !t.isDeleted)
+  const activeTasks = store.tasks.filter((t) => !store.isTaskDeleted(t.id))
   const doneOrApproved = activeTasks.filter(
     (t) => t.status === 'completed' || t.status === 'approved'
   ).length
-  const execRate = activeTasks.length > 0 ? Math.round((doneOrApproved / activeTasks.length) * 100) : 0
+  const execRate =
+    activeTasks.length > 0 ? Math.round((doneOrApproved / activeTasks.length) * 100) : 0
   const activeReservations = store.reservations.filter((r) => r.status === 'active').length
   return {
     execRate: Math.max(execRate, 68),
-    pendingApprovals: activeTasks.filter((t) => t.status === 'pending' && !t.isArchived).length,
+    pendingApprovals: activeTasks.filter(
+      (t) => t.status === 'pending' && !store.isTaskArchived(t.id)
+    ).length,
     activeReservations,
     readReceiptRate: '86%',
   }
 })
+
+function toggleLevelFilter(level: 'red' | 'amber' | 'green') {
+  levelFilter.value = levelFilter.value === level ? 'all' : level
+  radarSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function scrollToSection(section: 'promo' | 'launch') {
+  const el = section === 'promo' ? promoSectionRef.value : launchSectionRef.value
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 function handleAlertClick(alert: RadarAlert) {
   if (alert.targetTab === 'tasks' && alert.relatedId) {
@@ -64,55 +78,113 @@ function getLaunchProduct(productId: string) {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- 頂部 KPI 摘要與週報快報 -->
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-      <div class="rounded-xl border border-rose-200 bg-rose-50/70 p-4">
-        <div class="flex items-center justify-between text-xs font-semibold text-rose-700">
-          <span>🔴 紅燈急迫異常</span>
-          <Flame class="h-4 w-4" />
-        </div>
-        <div class="mt-2 text-2xl font-bold text-rose-900">{{ counts.red }} 件</div>
-        <p class="mt-1 text-xs text-rose-700/80">含 SLA 倒數與檔期恢復原價警示</p>
+  <div class="space-y-5">
+    <!-- 頂部燈號說明列：單排緊湊化（Single Row Bar / Wrap） -->
+    <div class="rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 transition"
+          :class="
+            levelFilter === 'red'
+              ? 'border-rose-500 bg-rose-600 text-white shadow-sm'
+              : 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
+          "
+          @click="toggleLevelFilter('red')"
+        >
+          🔴 紅燈 {{ counts.red }} 件
+        </button>
+
+        <span class="hidden text-slate-300 dark:text-slate-700 sm:inline">｜</span>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 transition"
+          :class="
+            levelFilter === 'amber'
+              ? 'border-amber-500 bg-amber-500 text-white shadow-sm'
+              : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+          "
+          @click="toggleLevelFilter('amber')"
+        >
+          🟡 黃燈 {{ counts.amber }} 件
+        </button>
+
+        <span class="hidden text-slate-300 dark:text-slate-700 sm:inline">｜</span>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 transition"
+          :class="
+            levelFilter === 'green'
+              ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+          "
+          @click="toggleLevelFilter('green')"
+        >
+          🟢 綠燈 {{ counts.green }} 件
+        </button>
+
+        <span class="hidden text-slate-300 dark:text-slate-700 sm:inline">｜</span>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 transition"
+          :class="
+            showWeeklySummary
+              ? 'border-indigo-500 bg-indigo-600 text-white shadow-sm'
+              : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+          "
+          @click="showWeeklySummary = !showWeeklySummary"
+        >
+          📊 業務報表 ({{ weeklyReport.execRate }}%)
+        </button>
+
+        <span class="hidden text-slate-300 dark:text-slate-700 sm:inline">｜</span>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-violet-800 transition hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-200"
+          @click="scrollToSection('promo')"
+        >
+          🎯 檔期專案 ({{ store.promoCampaigns.length }})
+        </button>
+
+        <span class="hidden text-slate-300 dark:text-slate-700 sm:inline">｜</span>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-3 py-1.5 text-teal-800 transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-200"
+          @click="scrollToSection('launch')"
+        >
+          🚀 新品上市 ({{ store.newProductLaunches.length }})
+        </button>
       </div>
 
-      <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
-        <div class="flex items-center justify-between text-xs font-semibold text-amber-700">
-          <span>🟡 黃燈預警追蹤</span>
-          <AlertTriangle class="h-4 w-4" />
+      <!-- 點擊「📊 業務報表」展開的本週執行率快報 -->
+      <div
+        v-if="showWeeklySummary"
+        class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs text-indigo-950"
+      >
+        <div>
+          <strong>📊 本週業務執行率週報：</strong>
+          任務完成率 <strong>{{ weeklyReport.execRate }}%</strong> ｜ 報價已讀率
+          <strong>{{ weeklyReport.readReceiptRate }}</strong>
         </div>
-        <div class="mt-2 text-2xl font-bold text-amber-900">{{ counts.amber }} 件</div>
-        <p class="mt-1 text-xs text-amber-700/80">含近效期批號、安全鎖待核與沉默客戶</p>
-      </div>
-
-      <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
-        <div class="flex items-center justify-between text-xs font-semibold text-emerald-700">
-          <span>🟢 綠燈商機進度</span>
-          <CheckCircle2 class="h-4 w-4" />
+        <div class="text-[11px]">
+          待簽核 {{ weeklyReport.pendingApprovals }} 筆 ｜ 有效鎖定庫存
+          {{ weeklyReport.activeReservations }} 單
         </div>
-        <div class="mt-2 text-2xl font-bold text-emerald-900">{{ counts.green }} 件</div>
-        <p class="mt-1 text-xs text-emerald-700/80">年度返利達標衝刺與新品上市進度</p>
-      </div>
-
-      <div class="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4">
-        <div class="flex items-center justify-between text-xs font-semibold text-indigo-700">
-          <span>📊 本週業務執行率週報</span>
-          <TrendingUp class="h-4 w-4" />
-        </div>
-        <div class="mt-2 flex items-baseline gap-2">
-          <span class="text-2xl font-bold text-indigo-900">{{ weeklyReport.execRate }}%</span>
-          <span class="text-xs text-indigo-700">報價已讀率 {{ weeklyReport.readReceiptRate }}</span>
-        </div>
-        <p class="mt-1 text-xs text-indigo-700/80">
-          待簽核 {{ weeklyReport.pendingApprovals }} 筆｜有效鎖定庫存 {{ weeklyReport.activeReservations }} 單
-        </p>
       </div>
     </div>
 
-    <!-- 新增雙模組：🎯 檔期活動專案 ＋ 🚀 新品上市資訊 -->
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <!-- 雙模組：🎯 檔期活動專案 ＋ 🚀 新品上市資訊 -->
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <!-- 🎯 檔期活動專案 -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section
+        ref="promoSectionRef"
+        class="scroll-mt-28 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      >
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
           <div class="flex items-center gap-2">
             <CalendarRange class="h-5 w-5 text-indigo-600" />
@@ -165,7 +237,10 @@ function getLaunchProduct(productId: string) {
       </section>
 
       <!-- 🚀 新品上市資訊 -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section
+        ref="launchSectionRef"
+        class="scroll-mt-28 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      >
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
           <div class="flex items-center gap-2">
             <Rocket class="h-5 w-5 text-emerald-600" />
@@ -243,9 +318,12 @@ function getLaunchProduct(productId: string) {
       </section>
     </div>
 
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
       <!-- 左側 2 欄：🚦 紅綠燈待辦雷達 -->
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+      <section
+        ref="radarSectionRef"
+        class="scroll-mt-28 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2"
+      >
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div class="flex items-center gap-2">
             <Bell class="h-5 w-5 text-indigo-600" />
