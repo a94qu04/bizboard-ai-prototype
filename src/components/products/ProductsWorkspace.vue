@@ -142,50 +142,58 @@ function typeLabel(type: ProductResolvedView['type']): string {
 
 <template>
   <div class="space-y-4">
-    <!-- 工具列：客戶/通路篩選器、搜尋、條碼掃描、三大中台引擎按鈕 -->
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div class="flex flex-wrap items-center gap-2">
-        <!-- 客戶 / 通路清單下拉選單（依使用者管轄權限過濾；預設 ------- 不顯示通路價） -->
-        <div class="flex items-center gap-1.5">
-          <label class="text-xs font-bold text-slate-600">客戶 / 通路：</label>
-          <select
-            v-model="selectedChannelFilter"
-            class="rounded-lg border border-indigo-300 bg-indigo-50/50 px-2.5 py-2 text-xs font-semibold text-indigo-950 focus:border-indigo-500 focus:outline-none"
+    <!-- 工具列：手機版單排整合（搜尋欄 + 條碼圖示 + 客戶/通路下拉），功能按鈕精簡至四字以內 -->
+    <div class="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3 md:p-4">
+      <div class="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
+        <!-- 手機小螢幕 (< 768px) 嚴格單排整合：搜尋欄 + 條碼 Icon + 客戶/通路下拉選單 -->
+        <div class="flex w-full flex-nowrap items-center gap-1.5 md:w-auto md:gap-2">
+          <div class="relative min-w-0 flex-1 md:flex-initial">
+            <Search class="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400 md:left-3" />
+            <input
+              v-model="searchQuery"
+              type="text"
+              placeholder="搜尋品名、SKU、EAN..."
+              class="w-full rounded-lg border border-slate-300 py-2 pl-8 pr-2 text-xs focus:border-indigo-500 focus:outline-none md:w-48 md:pl-9 md:pr-3"
+            />
+          </div>
+
+          <button
+            type="button"
+            title="EAN 條碼掃描"
+            aria-label="EAN 條碼掃描"
+            class="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-slate-50 p-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 md:px-2.5 md:py-2"
+            @click="simulateBarcodeScan"
           >
-            <option value="">-------</option>
-            <option
-              v-for="c in store.accessibleCustomers"
-              :key="c.id"
-              :value="c.channelKey"
+            <Barcode class="h-4 w-4 text-indigo-600" />
+            <span class="hidden md:inline">掃碼</span>
+          </button>
+
+          <!-- 客戶 / 通路清單下拉選單（依使用者管轄權限過濾；預設 ------- 不顯示通路價） -->
+          <div class="flex shrink-0 items-center gap-1.5">
+            <label class="hidden text-xs font-bold text-slate-600 md:inline">客戶 / 通路：</label>
+            <select
+              v-model="selectedChannelFilter"
+              aria-label="客戶或通路篩選"
+              class="max-w-[116px] truncate rounded-lg border border-indigo-300 bg-indigo-50/50 px-2 py-2 text-xs font-semibold text-indigo-950 focus:border-indigo-500 focus:outline-none md:max-w-none md:px-2.5"
             >
-              {{ c.name }}
-            </option>
-            <option v-if="store.accessibleCustomers.length > 0" value="all">
-              {{ store.hasAllChannelsAccess ? '全部通路（All）' : '全部負責通路（All）' }}
-            </option>
-          </select>
+              <option value="">-------</option>
+              <option
+                v-for="c in store.accessibleCustomers"
+                :key="c.id"
+                :value="c.channelKey"
+              >
+                {{ c.name }}
+              </option>
+              <option v-if="store.accessibleCustomers.length > 0" value="all">
+                {{ store.hasAllChannelsAccess ? '全部通路（All）' : '全部負責通路（All）' }}
+              </option>
+            </select>
+          </div>
         </div>
 
-        <div class="relative">
-          <Search class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="搜尋品名、SKU 或 EAN..."
-            class="w-48 rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-xs focus:border-indigo-500 focus:outline-none"
-          />
-        </div>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-          @click="simulateBarcodeScan"
-        >
-          <Barcode class="h-4 w-4 text-indigo-600" />
-          掃碼
-        </button>
         <select
           v-model="typeFilter"
-          class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-700"
+          class="hidden rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-700 md:block"
         >
           <option value="all">全部類型</option>
           <option value="physical">實體商品</option>
@@ -195,30 +203,42 @@ function typeLabel(type: ProductResolvedView['type']): string {
         </select>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1.5 md:gap-2">
+        <select
+          v-model="typeFilter"
+          aria-label="商品類型篩選"
+          class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 md:hidden"
+        >
+          <option value="all">全部類型</option>
+          <option value="physical">實體商品</option>
+          <option value="bom_bundle">BOM 組合包</option>
+          <option value="service">企業服務</option>
+          <option value="software">軟體授權</option>
+        </select>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
+          :title="selectedSingleCustomer ? `帶入「${selectedSingleCustomer.name}」逆推試算` : '通路逆推計價'"
+          class="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 md:gap-1.5 md:px-3 md:py-2"
           @click="openReverseForChannel()"
         >
-          <Calculator class="h-4 w-4" />
-          {{ selectedSingleCustomer ? `帶入「${selectedSingleCustomer.name}」逆推試算` : '通路逆推計價' }}
+          <Calculator class="h-3.5 w-3.5 md:h-4 md:w-4" />
+          逆推計價
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-violet-700"
+          class="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-violet-700 md:gap-1.5 md:px-3 md:py-2"
           @click="showSlicerModal = true"
         >
-          <Scissors class="h-4 w-4" />
-          長圖連續切片
+          <Scissors class="h-3.5 w-3.5 md:h-4 md:w-4" />
+          圖片裁切
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
+          class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 md:gap-1.5 md:px-3 md:py-2"
           @click="showExcelModal = true"
         >
-          <FileSpreadsheet class="h-4 w-4" />
-          Excel 智慧貼上
+          <FileSpreadsheet class="h-3.5 w-3.5 md:h-4 md:w-4" />
+          Excel貼上
         </button>
       </div>
     </div>
@@ -268,7 +288,10 @@ function typeLabel(type: ProductResolvedView['type']): string {
       <table class="w-full min-w-[1020px] text-left text-xs">
         <thead class="border-b border-slate-200 bg-slate-50 text-slate-600">
           <tr>
-            <th class="px-4 py-3 font-semibold">商品主檔 / 規格（點擊開彈窗）</th>
+            <th class="sticky left-0 z-20 w-[10vw] min-w-[10vw] max-w-[10vw] border-r border-slate-200 bg-slate-50 px-1 py-2.5 font-semibold shadow-[2px_0_6px_-3px_rgba(15,23,42,0.18)] md:static md:w-auto md:min-w-0 md:max-w-none md:border-r-0 md:px-4 md:py-3 md:shadow-none">
+              <span class="block truncate text-[10px] leading-tight md:hidden">品名</span>
+              <span class="hidden md:inline">商品主檔 / 規格（點擊開彈窗）</span>
+            </th>
             <th class="px-3 py-3 font-semibold">多倉可售 / BOM 短板</th>
             <th class="px-3 py-3 text-right font-semibold">建議牌價</th>
             <th
@@ -303,14 +326,18 @@ function typeLabel(type: ProductResolvedView['type']): string {
             class="transition hover:bg-slate-50/80"
             :class="p.isPriceFrozen ? 'bg-sky-50/50' : ''"
           >
-            <!-- 商品主檔（點擊開啟完整商品主檔彈窗） -->
-            <td class="px-4 py-3.5">
+            <!-- 商品主檔（手機 < 768px 左側凍結 sticky left-0 z-10 且嚴格限制 10vw 寬度與固定高度截斷） -->
+            <td
+              class="sticky left-0 z-10 w-[10vw] min-w-[10vw] max-w-[10vw] border-r border-slate-200 px-1 py-2 align-middle shadow-[2px_0_6px_-3px_rgba(15,23,42,0.18)] md:static md:w-auto md:min-w-0 md:max-w-none md:border-r-0 md:px-4 md:py-3.5 md:shadow-none"
+              :class="p.isPriceFrozen ? 'bg-sky-50 dark:bg-sky-950' : 'bg-white'"
+            >
               <button
                 type="button"
-                class="group w-full text-left"
+                class="group block w-full max-w-[10vw] overflow-hidden text-left md:max-w-none md:overflow-visible"
+                :title="p.name"
                 @click="detailModalProduct = p"
               >
-                <div class="flex flex-wrap items-center gap-1.5">
+                <div class="hidden flex-wrap items-center gap-1.5 md:flex">
                   <span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
                     {{ p.sku }}
                   </span>
@@ -324,14 +351,16 @@ function typeLabel(type: ProductResolvedView['type']): string {
                     ❄️ 報價已凍結
                   </span>
                 </div>
-                <div class="mt-1 flex items-center gap-1 font-bold text-slate-900 group-hover:text-indigo-600">
-                  <span>{{ p.name }}</span>
-                  <Info class="h-3.5 w-3.5 text-slate-400 group-hover:text-indigo-600" />
+                <div class="flex items-center gap-1 font-bold text-slate-900 group-hover:text-indigo-600 md:mt-1">
+                  <span class="line-clamp-2 max-h-[2.5em] overflow-hidden break-all text-[10px] leading-tight md:line-clamp-none md:max-h-none md:overflow-visible md:break-normal md:text-xs md:leading-normal">
+                    {{ p.name }}
+                  </span>
+                  <Info class="hidden h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-indigo-600 md:inline-block" />
                 </div>
-                <div class="mt-0.5 text-[11px] text-slate-500">{{ p.specSummary }}</div>
+                <div class="mt-0.5 hidden text-[11px] text-slate-500 md:block">{{ p.specSummary }}</div>
                 <div
                   v-if="p.nearExpiryBatch"
-                  class="mt-1 inline-block rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900"
+                  class="mt-1 hidden rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900 md:inline-block"
                 >
                   ⚠️ 近效期 {{ p.nearExpiryBatch.batchNo }}：剩 {{ p.nearExpiryBatch.daysRemaining }} 天
                 </div>

@@ -47,7 +47,7 @@
 - `src/components/layout/VaultWatermark.vue`：特權角色（GM / PM / 採購）防拍浮水印。
 - `src/components/common/AddChannelModal.vue`：全站共用「＋ 新增合作通路 / 客戶」彈窗（統一 `max-h-[88vh] flex flex-col overflow-hidden` 搭配 `shrink-0 z-20` 固定置頂標題列與 `✕` 關閉鈕）。
 - `src/components/radar/RadarWorkspace.vue`：【雷達】版面收斂設計：預設僅展開「公司置頂公告」，「待辦雷達」、「檔期活動專案」、「新品」預設皆收合；每個標題前僅保留單一代表性 Icon；紅/黃/綠燈整併於單一「待辦雷達」卡片並於標題列右側顯示「待處理 X 件」（展開後依紅燈 ➔ 黃燈 ➔ 綠燈排序）；「新品」僅顯示標準牌價（移除各通路專屬價格）。
-- `src/components/products/ProductsWorkspace.vue`：【中台】「客戶 / 通路：」下拉選單預設 `-------`（未選擇通路時不顯示通路價格欄）並嚴格依使用者管轄權限過濾通路清單。
+- `src/components/products/ProductsWorkspace.vue`：【中台】工具列按鈕精簡為四字以內（`逆推計價`/`圖片裁切`/`Excel貼上`）、手機 `< 768px` 單排整合「搜尋欄 + 條碼圖示鈕 + 客戶/通路下拉選單」；表格左側商品名稱於手機端採 `sticky left-0 z-10` 凍結並嚴格限制 `10vw` 寬度、`text-[10px] leading-tight line-clamp-2` 截斷不撐高列高。
 - `src/components/products/ProductDetailModal.vue`：商品主檔/規格完整彈窗與「⚙️ 設定顯示欄位」持久化勾選面板（已修復頂部防裁切與滑動）。
 - `src/components/products/ReversePricingModal.vue`：通路費用逆推計價試算器（依權限過濾通路、已修復頂部防裁切與滑動）。
 - `src/components/products/ImageSlicerModal.vue`：長圖連續切片模擬器（已修復頂部防裁切與滑動）。
@@ -55,8 +55,9 @@
 - `src/components/products/QuoteAndStockModal.vue`：手機報價圖卡、正式報價單預覽、多倉鎖定與釋放庫存（已修復頂部防裁切與滑動）。
 - `src/components/tasks/TasksWorkspace.vue`：【任務】個人化封存/刪除分頁、大螢幕 `>= 768px` 右側詳情與左側選中卡片同高度對齊＋一致群組底色、手機 `< 768px` 展開時原卡片收縮為 `sticky top-0` 單行標題列（`truncate`）並與下方詳情共用同群組底色，再點一次收合還原。
 - `src/components/tasks/TaskDetailPanel.vue`：任務查核詳情面板（支援 `groupSurface` 與 `embedded` 群組底色模式、進貨成本 ACL 控管、申請售價、預估實收與主管核准售價調整試算）。
-- `src/components/crm/CrmWorkspace.vue`：【客戶】合作通路/客戶依管轄權限過濾（主管支援依業務篩選）、手機 `< 768px` 內嵌展開對齊任務工作台樣式（置頂單行標題 + 同群組底色）。
-- `src/components/crm/CustomerDetailPanel.vue`：客戶詳情面板（年度返利進度條、自助補貨微表單、新品 5 階段里程碑、互動與會議時間軸、競品破盤監控）。
+- `src/components/crm/CrmWorkspace.vue`：【客戶】合作通路/客戶依管轄權限過濾（主管支援依業務篩選）、手機 `< 768px` 內嵌展開採置頂單行標題（附驚嘆號通路屬性提示鈕）+ 下方詳情不重複通路標題與總覽區塊。
+- `src/components/crm/ChannelInfoPopover.vue`：通路名稱旁的驚嘆號（`!`）資訊圖示按鈕與彈出氣泡框，收納完整通路屬性（類型、負責業務、合約到期、預設扣點、圖片規格），支援再次點擊、點擊外部或 `Esc` 收合。
+- `src/components/crm/CustomerDetailPanel.vue`：客戶詳情面板（移除卡片主版面長串通路屬性文字改由驚嘆號氣泡框呈現；手機 `embedded` 模式不重複顯示通路標題，直接進入快捷操作、年度返利進度條、新品 5 階段里程碑、互動與會議時間軸、競品破盤監控）。
 - `src/components/crm/MeetingRecordModal.vue`：新增會議記錄彈窗（日期時間、地點、與會人員必填驗證；摘要、決議事項、下次跟進日期選填；已套用防裁切與滑動樣式）。
 - `src/components/admin/AdminWorkspace.vue`：【規則】企業規則後台（動態新增合作通路、動態自訂欄位 CRUD、跨業務一鍵交接、稽核日誌）。
 - `src/components/ai/AiCopilotDrawer.vue`：全站右下角懸浮 BizBoard AI 智慧對話框（手機版自動避開底部導航列）。

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { ChevronUp, Handshake, Plus } from 'lucide-vue-next'
 import AddChannelModal from '@/components/common/AddChannelModal.vue'
+import ChannelInfoPopover from '@/components/crm/ChannelInfoPopover.vue'
 import CustomerDetailPanel from '@/components/crm/CustomerDetailPanel.vue'
 import { SALES_STAFF_LIST } from '@/config/roles'
 import { useBizBoardStore } from '@/stores/useBizBoardStore'
@@ -109,20 +110,24 @@ function handleChannelCreated(id: string) {
         </div>
 
         <div v-for="c in displayedCustomers" :key="c.id">
-          <!-- 手機版 (< 768px) 展開中：置頂單行標題列 + 下方詳情（同群組底色與外框） -->
+          <!-- 手機版 (< 768px) 展開中：置頂單行標題列（含驚嘆號通路屬性提示） + 下方詳情（不重複通路標題） -->
           <div
             v-if="mobileExpandedCustId === c.id"
             class="overflow-visible rounded-2xl border-2 border-indigo-400 bg-indigo-50/90 shadow-md dark:border-indigo-500 dark:bg-indigo-950/60 md:hidden"
           >
-            <button
-              type="button"
-              class="sticky top-0 z-20 flex w-full items-center justify-between gap-2 rounded-t-2xl border-b border-indigo-300/80 bg-indigo-100 px-4 py-3 text-left transition hover:bg-indigo-200/70 dark:border-indigo-700 dark:bg-indigo-950"
+            <div
+              role="button"
+              tabindex="0"
+              class="sticky top-0 z-20 flex w-full cursor-pointer items-center justify-between gap-2 rounded-t-2xl border-b border-indigo-300/80 bg-indigo-100 px-4 py-3 text-left transition hover:bg-indigo-200/70 dark:border-indigo-700 dark:bg-indigo-950"
               @click="collapseMobileCustomer"
+              @keydown.enter.prevent="collapseMobileCustomer"
+              @keydown.space.prevent="collapseMobileCustomer"
             >
               <div class="flex min-w-0 flex-1 items-center gap-2">
                 <span class="truncate text-sm font-bold text-indigo-950 dark:text-indigo-100">
                   {{ c.name }}
                 </span>
+                <ChannelInfoPopover :customer="c" />
                 <span class="shrink-0 rounded bg-indigo-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">
                   {{ Math.round((c.currentRevenueTwd / c.annualTargetTwd) * 100) }}%
                 </span>
@@ -131,7 +136,7 @@ function handleChannelCreated(id: string) {
                 收合
                 <ChevronUp class="h-4 w-4" />
               </span>
-            </button>
+            </div>
 
             <CustomerDetailPanel :customer="c" embedded />
           </div>

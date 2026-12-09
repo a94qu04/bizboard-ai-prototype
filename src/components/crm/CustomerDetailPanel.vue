@@ -11,6 +11,7 @@ import {
   ShoppingCart,
   Users,
 } from 'lucide-vue-next'
+import ChannelInfoPopover from '@/components/crm/ChannelInfoPopover.vue'
 import MeetingRecordModal from '@/components/crm/MeetingRecordModal.vue'
 import { useBizBoardStore } from '@/stores/useBizBoardStore'
 import type { CustomerAccount } from '@/types/domain'
@@ -91,26 +92,21 @@ function submitSelfOrder() {
 
 <template>
   <div :class="props.embedded ? 'space-y-4 p-4' : 'space-y-5'">
-    <!-- 年度返利進度卡 -->
+    <!-- 操作列與年度返利進度（手機嵌入式展開不重複顯示通路標題與總覽區塊；通路屬性收納至驚嘆號氣泡框） -->
     <section
-      class="rounded-2xl border p-5 shadow-sm"
+      class="rounded-2xl border shadow-sm"
       :class="
         props.embedded
-          ? 'border-indigo-200 bg-white/95 dark:border-indigo-800 dark:bg-slate-900'
-          : 'border-indigo-200 bg-indigo-50/40 dark:border-indigo-700 dark:bg-indigo-950/30'
+          ? 'border-indigo-200 bg-white/95 p-3.5 dark:border-indigo-800 dark:bg-slate-900'
+          : 'border-indigo-200 bg-indigo-50/40 p-5 dark:border-indigo-700 dark:bg-indigo-950/30'
       "
     >
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div v-if="!props.embedded" class="flex items-center gap-2">
           <h2 class="text-lg font-bold text-slate-900">{{ props.customer.name }}</h2>
-          <p class="text-xs text-slate-500">
-            {{ props.customer.channelType }} ｜ 負責業務：{{ props.customer.ownerName }} ｜ 合約到期：{{ props.customer.contractEnd }}
-          </p>
-          <p class="mt-0.5 text-[11px] text-slate-500">
-            預設回饋 {{ props.customer.defaultRebatePercent }}% · 後扣 {{ props.customer.defaultBackendFeePercent }}% · 退貨率 {{ props.customer.defaultReturnRatePercent }}% · 圖片規格 {{ props.customer.imageSpec.width }}×{{ props.customer.imageSpec.height }} {{ props.customer.imageSpec.format }}
-          </p>
+          <ChannelInfoPopover :customer="props.customer" />
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2" :class="props.embedded ? 'w-full' : ''">
           <button
             type="button"
             class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
@@ -130,7 +126,10 @@ function submitSelfOrder() {
         </div>
       </div>
 
-      <div class="mt-4 rounded-xl bg-white/90 p-4 ring-1 ring-slate-200/80 dark:bg-slate-900/90 dark:ring-slate-700">
+      <div
+        class="rounded-xl bg-white/90 ring-1 ring-slate-200/80 dark:bg-slate-900/90 dark:ring-slate-700"
+        :class="props.embedded ? 'mt-3 p-3' : 'mt-4 p-4'"
+      >
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span class="font-bold text-slate-700">🏆 年度返利達標進度條</span>
           <span class="font-mono font-bold text-indigo-700">
