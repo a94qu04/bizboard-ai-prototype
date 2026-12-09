@@ -58,8 +58,10 @@ const editingPriceTarget = ref<{ productId: string; channelKey: string; price: n
 const isTableScrolled = ref(false)
 
 function handleTableScroll(event: Event) {
-  const target = event.target as HTMLElement | null
-  isTableScrolled.value = (target?.scrollLeft ?? 0) > 0
+  const el = event.target as HTMLElement | null
+  if (!el) return
+  const isCollapsed = el.scrollLeft >= el.clientWidth * 0.9
+  isTableScrolled.value = isCollapsed
 }
 
 const displayedChannels = computed(() => {
@@ -289,7 +291,7 @@ function typeLabel(type: ProductResolvedView['type']): string {
       <span class="text-[11px] opacity-75">提示：點擊任一「商品主檔 / 規格」可開啟完整產品資訊彈窗</span>
     </div>
 
-    <!-- 核心類試算表（手機 < 768px 監聽 @scroll：未滑動維持完整寬度，右滑 scrollLeft > 0 時左側品名動態縮合凍結為 10vw） -->
+    <!-- 核心類試算表（手機 < 768px 監聽 @scroll：滑動未達可視寬度 90% 維持完整寬度，達 90% 以上切換左側品名 10vw 極窄凍結） -->
     <div
       class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"
       @scroll.passive="handleTableScroll"
@@ -342,7 +344,7 @@ function typeLabel(type: ProductResolvedView['type']): string {
             class="h-[92px] transition hover:bg-slate-50/80 md:h-auto"
             :class="p.isPriceFrozen ? 'bg-sky-50/50' : ''"
           >
-            <!-- 商品主檔（手機 < 768px：scrollLeft === 0 維持標準完整資訊；scrollLeft > 0 動態縮合凍結為 10vw 且鎖定列高不變） -->
+            <!-- 商品主檔（手機 < 768px：scrollLeft < clientWidth * 0.9 維持標準完整資訊；>= 90% 動態縮合凍結為 10vw 且鎖定列高不變） -->
             <td
               class="sticky left-0 z-10 align-middle transition-all duration-150 md:static md:w-auto md:min-w-0 md:max-w-none md:border-r-0 md:px-4 md:py-3.5 md:shadow-none"
               :class="[
