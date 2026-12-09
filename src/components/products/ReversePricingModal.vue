@@ -1,14 +1,23 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { AlertTriangle, Calculator, Plus, Trash2, X } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
+import { AlertTriangle, Calculator, Plus, Send, Trash2, X } from 'lucide-vue-next'
 import { calculateReversePricing } from '@/core/pricingEngine'
 import { useBizBoardStore } from '@/stores/useBizBoardStore'
 import type { DynamicCostItem } from '@/types/domain'
 
+const props = defineProps<{
+  initialChannelKey?: string
+  initialProductId?: string
+}>()
 const emit = defineEmits<{ close: [] }>()
 const store = useBizBoardStore()
 
-const selectedProductId = ref<string>('p-lutein')
+const selectedProductId = ref<string>(props.initialProductId || 'p-lutein')
+const selectedChannelKey = ref<string>(
+  props.initialChannelKey && props.initialChannelKey !== 'all'
+    ? props.initialChannelKey
+    : store.customers[0]?.channelKey ?? 'momo'
+)
 const targetNetTwd = ref<number>(100)
 const taxRatePercent = ref<number>(5)
 const rebatePercent = ref<number>(10)
@@ -21,6 +30,27 @@ const extraCosts = ref<DynamicCostItem[]>([
 const selectedProduct = computed(() =>
   store.resolvedProducts.find((p) => p.id === selectedProductId.value)
 )
+
+const selectedCustomer = computed(() =>
+  store.customers.find((c) => c.channelKey === selectedChannelKey.value)
+)
+
+function applyChannelRates() {
+  const c = selectedCustomer.value
+  if (!c) return
+  rebatePercent.value = c.defaultRebatePercent
+  backendFeePercent.value = c.defaultBackendFeePercent
+  returnRatePercent.value = c.defaultReturnRatePercent
+}
+
+// 初始化時自動帶入選定通路參數
+if (props.initialChannelKey && props.initialChannelKey !== 'all') {
+  applyChannelRates()
+}
+
+watch(selectedChannelKey, () => {
+  applyChannelRates()
+})
 
 function loadProductPreset() {
   const p = selectedProduct.value
@@ -51,11 +81,27 @@ const result = computed(() =>
     backendFeePercent: backendFeePercent.value,
     returnRatePercent: returnRatePercent.value,
     extraCosts: extraCosts.value,
-    // 系統層底線檢核：即使非特權角色不顯示真實底價，系統仍可攔截紅線
     floorPriceTwd:
       store._systemVaultForRuleGuard[selectedProductId.value]?.floorPriceTwd,
   })
 )
+
+function submitCalculatedPrice(forceApprovalTask: boolean) {
+  if (!result.value.isValid) return
+  store.submitPriceChange(
+    selectedProductId.value,
+    selectedChannelKey.value,
+    result.value.suggestedTaxedPrice,
+    `透過逆推試算器送出（目標實收 NT$ ${targetNetTwd.value}，總扣點 ${result.value.totalDeductionPercent}%）`,
+    {
+      forceApprovalTask,
+      rebatePercent: rebatePercent.value,
+      backendFeePercent: backendFeePercent.value,
+      returnRatePercent: returnRatePercent.value,
+    }
+  )
+  emit('close')
+}
 </script>
 
 <template>
@@ -72,12 +118,23 @@ const result = computed(() =>
       </div>
 
       <div class="space-y-5 p-6">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-600">關聯商品（供紅線底價檢核）</label>
+            <label class="block text-xs font-semibold text-slate-600">合作通路（自動帶入扣點）</label>
+            <select
+              v-model="selectedChannelKey"
+              class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold"
+            >
+              <option v-for="c in store.customers" :key="c.id" :value="c.channelKey">
+                {{ c.name }}
+              </option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600">關聯商品</label>
             <select
               v-model="selectedProductId"
-              class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
               @change="loadProductPreset"
             >
               <option v-for="p in store.resolvedProducts" :key="p.id" :value="p.id">
@@ -91,7 +148,7 @@ const result = computed(() =>
               v-model.number="targetNetTwd"
               type="number"
               min="1"
-              class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold"
+              class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold"
             />
           </div>
         </div>
@@ -166,7 +223,9 @@ const result = computed(() =>
           <template v-else>
             <div class="flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <div class="text-xs font-semibold text-slate-600">建議最低含稅售價</div>
+                <div class="text-xs font-semibold text-slate-600">
+                  {{ selectedCustomer?.name ?? selectedChannelKey }} · 建議最低含稅售價
+                </div>
                 <div class="mt-1 text-3xl font-extrabold text-slate-900">
                   NT$ {{ result.suggestedTaxedPrice.toLocaleString() }}
                 </div>
@@ -189,6 +248,25 @@ const result = computed(() =>
                 </span>
                 <span v-else>（底線金額已由 ACL 遮蔽，請調高目標實收或提交主管特批）</span>
               </div>
+            </div>
+
+            <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-200/70 pt-3">
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                @click="submitCalculatedPrice(true)"
+              >
+                <Send class="h-3.5 w-3.5" />
+                送簽調價單至主管查核
+              </button>
+              <button
+                v-if="store.currentPermission.canDirectEditPrice"
+                type="button"
+                class="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                @click="submitCalculatedPrice(false)"
+              >
+                直接套用為該通路最新售價
+              </button>
             </div>
           </template>
         </div>

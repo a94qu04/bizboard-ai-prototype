@@ -50,6 +50,8 @@ describe('aclFilter 雙 Schema 權限隔離引擎', () => {
 
     expect(canAccessVault('sales_manager')).toBe(false)
     expect(canAccessVault('senior_sales')).toBe(false)
+    expect(canAccessVault('sales_specialist')).toBe(false)
+    expect(canAccessVault('channel_sales')).toBe(false)
     expect(canAccessVault('sales_assistant')).toBe(false)
     expect(canAccessVault('intern')).toBe(false)
   })

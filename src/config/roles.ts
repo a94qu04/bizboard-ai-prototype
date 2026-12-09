@@ -11,6 +11,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     requiresSafetyLockApproval: false,
     canFreezePrice: true,
     canReserveStock: true,
+    canUpdateCrmProgress: true,
     description: '全站最高權限：可檢視 finance_vault 機密成本、管理動態欄位與稽核日誌。',
   },
   pm: {
@@ -23,6 +24,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     requiresSafetyLockApproval: false,
     canFreezePrice: true,
     canReserveStock: true,
+    canUpdateCrmProgress: true,
     description: '產品與定價核心權限：可檢視成本底線、配置 BOM 組合包與動態欄位。',
   },
   purchasing: {
@@ -35,7 +37,8 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     requiresSafetyLockApproval: false,
     canFreezePrice: true,
     canReserveStock: false,
-    description: '採購與成本權限：可檢視外幣進貨成本、鎖定匯率與供應商秘密返利。',
+    canUpdateCrmProgress: false,
+    description: '採購與成本權限：可檢視進貨成本與供應商秘密返利。',
   },
   sales_manager: {
     role: 'sales_manager',
@@ -47,7 +50,8 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     requiresSafetyLockApproval: false,
     canFreezePrice: true,
     canReserveStock: true,
-    description: '業務主管權限：可簽核調價與檢視雙欄查核台，無法存取 finance_vault 機密成本。',
+    canUpdateCrmProgress: true,
+    description: '業務主管權限：可簽核調價、更新客戶里程碑與檢視雙欄查核台，無法存取 finance_vault 機密成本。',
   },
   senior_sales: {
     role: 'senior_sales',
@@ -59,7 +63,34 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     requiresSafetyLockApproval: false,
     canFreezePrice: false,
     canReserveStock: true,
-    description: '前線業務權限：可查通路價、申請鎖定庫存與回報曝光，機密區於資料層完全隔離。',
+    canUpdateCrmProgress: true,
+    description: '前線資深業務：負責大華超市與 Momo，可鎖定庫存、更新客戶新品進度，機密成本於資料層隔離。',
+  },
+  sales_specialist: {
+    role: 'sales_specialist',
+    label: '業務專員 (李美玲)',
+    canAccessFinanceVault: false,
+    canManageAdminRules: false,
+    canApprovePricing: false,
+    canDirectEditPrice: false,
+    requiresSafetyLockApproval: false,
+    canFreezePrice: false,
+    canReserveStock: true,
+    canUpdateCrmProgress: true,
+    description: '藥妝通路業務專員：負責康捷連鎖藥妝，可鎖定庫存與更新專案進度，機密成本完全隔離。',
+  },
+  channel_sales: {
+    role: 'channel_sales',
+    label: '通路業務 (陳志豪)',
+    canAccessFinanceVault: false,
+    canManageAdminRules: false,
+    canApprovePricing: false,
+    canDirectEditPrice: false,
+    requiresSafetyLockApproval: false,
+    canFreezePrice: false,
+    canReserveStock: true,
+    canUpdateCrmProgress: true,
+    description: '電商通路業務：負責 PChome 24h 與新拓展通路，可鎖定庫存與更新專案進度，機密成本完全隔離。',
   },
   sales_assistant: {
     role: 'sales_assistant',
@@ -71,6 +102,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     requiresSafetyLockApproval: true,
     canFreezePrice: false,
     canReserveStock: true,
+    canUpdateCrmProgress: false,
     description: '助理權限：僅能查閱公開價格與協助報價單，所有價格異動強制送主管簽核。',
   },
   intern: {
@@ -83,6 +115,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     requiresSafetyLockApproval: true,
     canFreezePrice: false,
     canReserveStock: false,
+    canUpdateCrmProgress: false,
     description: '實習生安全鎖：零機密存取、禁止鎖定庫存，任何資料修改皆進入待核草稿隔離區。',
   },
 }
@@ -90,12 +123,12 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
 export const DEMO_USERS: Record<RoleId, UserProfile> = {
   gm: {
     id: 'u-gm',
-    name: '陳志豪',
+    name: '林建宏',
     role: 'gm',
     roleLabel: '總經理 (GM)',
     department: '總經理室',
     email: 'ceo@bizboard.tw',
-    avatarText: '陳',
+    avatarText: '林',
     badgeClass: 'bg-purple-100 text-purple-800 border-purple-200',
   },
   pm: {
@@ -105,7 +138,7 @@ export const DEMO_USERS: Record<RoleId, UserProfile> = {
     roleLabel: '產品經理 (PM)',
     department: '產品企劃部',
     email: 'pm.lin@bizboard.tw',
-    avatarText: '林',
+    avatarText: '穎',
     badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
   },
   purchasing: {
@@ -138,6 +171,26 @@ export const DEMO_USERS: Record<RoleId, UserProfile> = {
     avatarText: '王',
     badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
   },
+  sales_specialist: {
+    id: 'u-sales-2',
+    name: '李美玲',
+    role: 'sales_specialist',
+    roleLabel: '業務專員 (李美玲)',
+    department: '藥妝連鎖業務組',
+    email: 'meiling.li@bizboard.tw',
+    avatarText: '李',
+    badgeClass: 'bg-cyan-100 text-cyan-800 border-cyan-200',
+  },
+  channel_sales: {
+    id: 'u-sales-3',
+    name: '陳志豪',
+    role: 'channel_sales',
+    roleLabel: '通路業務 (陳志豪)',
+    department: '電商通路開發組',
+    email: 'chihhao.chen@bizboard.tw',
+    avatarText: '陳',
+    badgeClass: 'bg-blue-100 text-blue-800 border-blue-200',
+  },
   sales_assistant: {
     id: 'u-asst',
     name: '吳雅婷',
@@ -166,6 +219,15 @@ export const ROLE_ORDER: RoleId[] = [
   'purchasing',
   'sales_manager',
   'senior_sales',
+  'sales_specialist',
+  'channel_sales',
   'sales_assistant',
   'intern',
 ]
+
+export const SALES_STAFF_LIST = [
+  { id: 'u-sales-1', name: '王小明', label: '王小明（資深業務）' },
+  { id: 'u-sales-2', name: '李美玲', label: '李美玲（業務專員）' },
+  { id: 'u-sales-3', name: '陳志豪', label: '陳志豪（通路業務）' },
+  { id: 'u-sm', name: '黃淑芬', label: '黃淑芬（業務經理）' },
+] as const

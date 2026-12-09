@@ -29,7 +29,7 @@ const navItems = computed(() => {
       id: 'tasks',
       label: '任務簽核與回報追蹤',
       icon: ClipboardCheck,
-      badge: store.tasks.filter((t) => t.status === 'pending').length,
+      badge: store.tasks.filter((t) => t.status === 'pending' && !t.isArchived && !t.isDeleted).length,
     },
     { id: 'crm', label: '客戶與競品情報庫', icon: Handshake },
   ]

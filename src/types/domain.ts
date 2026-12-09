@@ -4,6 +4,8 @@ export type RoleId =
   | 'purchasing'
   | 'sales_manager'
   | 'senior_sales'
+  | 'sales_specialist'
+  | 'channel_sales'
   | 'sales_assistant'
   | 'intern'
 
@@ -28,6 +30,7 @@ export interface RolePermission {
   requiresSafetyLockApproval: boolean
   canFreezePrice: boolean
   canReserveStock: boolean
+  canUpdateCrmProgress: boolean
   description: string
 }
 
@@ -57,6 +60,15 @@ export interface ProductPublic {
   listPrice: number
   channelPrices: Record<string, number>
   specSummary: string
+  // 商品主檔進階規格欄位
+  manufacturerModel?: string
+  internalModel?: string
+  productImageUrl?: string
+  unitsPerCarton?: number
+  cartonDimensions?: string
+  productDimensions?: string
+  description?: string
+  marketingLongImageUrl?: string
   nearExpiryBatch?: NearExpiryBatch
   bomComponents?: BomComponent[]
   isPriceFrozen: boolean
@@ -69,10 +81,6 @@ export interface ProductPublic {
 export interface ProductCostVault {
   productId: string
   baseCostTwd: number
-  foreignCurrency?: 'USD' | 'JPY' | 'EUR'
-  foreignCost?: number
-  lockedFxRate?: number
-  currentFxRate?: number
   minMarginPercent: number
   floorPriceTwd: number
   supplierName: string
@@ -120,6 +128,7 @@ export interface CustomFieldSchema {
   id: string
   key: string
   label: string
+  hint?: string
   fieldType: CustomFieldType
   isSecret: boolean
   targetEntity: 'product' | 'customer'
@@ -156,7 +165,6 @@ export interface RadarAlert {
     | '效期出清'
     | '返利達標'
     | '沉默客戶'
-    | '匯率波動'
     | '主管異常'
   title: string
   detail: string
@@ -166,12 +174,51 @@ export interface RadarAlert {
   timestamp: string
 }
 
+export interface PromoCampaignItem {
+  productId: string
+  productName: string
+  normalPrice: number
+  promoPrice: number
+}
+
+export interface PromoCampaign {
+  id: string
+  title: string
+  channelKey: string
+  channelName: string
+  startDate: string
+  endDate: string
+  statusLabel: string
+  linkedTaskId: string
+  priceUpdatedAt: string
+  items: PromoCampaignItem[]
+}
+
+export interface NewProductLaunch {
+  id: string
+  productId: string
+  title: string
+  launchDate: string
+  linkedTaskId: string
+  progressPercent: number
+  statusText: string
+  infoUpdatedAt: string
+}
+
 export type TaskType =
   | 'price_approval'
   | 'promo_notice'
   | 'new_product_milestone'
   | 'sample_loan'
   | 'bundle_gift_check'
+
+export interface TaskSnapshot {
+  title: string
+  description: string
+  proposedPrice?: number
+  status: TaskItem['status']
+  dueAt: string
+}
 
 export interface TaskItem {
   id: string
@@ -187,9 +234,17 @@ export interface TaskItem {
   dueAt: string
   slaLabel: string
   productId?: string
+  channelKey?: string
+  channelName?: string
   proposedPrice?: number
   currentPrice?: number
+  rebatePercent?: number
+  backendFeePercent?: number
+  returnRatePercent?: number
   internSafetyLocked?: boolean
+  isArchived?: boolean
+  isDeleted?: boolean
+  previousSnapshot?: TaskSnapshot
   readReceipt?: {
     clientName: string
     openedAt?: string
@@ -231,6 +286,7 @@ export interface CompetitorAlert {
 
 export interface CustomerAccount {
   id: string
+  channelKey: string
   name: string
   channelType: string
   ownerId: string
@@ -239,9 +295,21 @@ export interface CustomerAccount {
   currentRevenueTwd: number
   rebateTierPercent: number
   nextTierThresholdTwd: number
+  defaultRebatePercent: number
+  defaultBackendFeePercent: number
+  defaultReturnRatePercent: number
+  imageSpec: {
+    width: number
+    height: number
+    format: 'JPG' | 'PNG' | 'WebP'
+  }
   silentDays: number
   contactEmail: string
   contractEnd: string
+  newProductMilestones: {
+    stage: string
+    done: boolean
+  }[]
   timeline: CrmTimelineEntry[]
   competitorAlerts: CompetitorAlert[]
 }

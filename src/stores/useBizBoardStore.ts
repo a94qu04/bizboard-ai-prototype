@@ -6,6 +6,8 @@ import {
   SEED_AUDIT_LOGS,
   SEED_CUSTOMERS,
   SEED_CUSTOM_FIELDS,
+  SEED_NEW_PRODUCT_LAUNCHES,
+  SEED_PROMO_CAMPAIGNS,
   SEED_PUBLIC_PRODUCTS,
   SEED_RESERVATIONS,
   SEED_TASKS,
@@ -26,11 +28,14 @@ import { calculateMarginPercent } from '@/core/pricingEngine'
 import type {
   Announcement,
   AuditLogEntry,
+  ChannelImageSpec,
   CustomerAccount,
   CustomFieldSchema,
+  NewProductLaunch,
   ProductCostVault,
   ProductPublic,
   ProductResolvedView,
+  PromoCampaign,
   RadarAlert,
   RoleId,
   StockReservation,
@@ -39,9 +44,22 @@ import type {
   WorkspaceTab,
 } from '@/types/domain'
 
-const STORAGE_PUBLIC_KEY = 'bizboard_schema_public_v1'
-const STORAGE_VAULT_KEY = 'bizboard_schema_finance_vault_v1'
-const STORAGE_ROLE_KEY = 'bizboard_active_role_v1'
+const STORAGE_PUBLIC_KEY = 'bizboard_schema_public_v2'
+const STORAGE_VAULT_KEY = 'bizboard_schema_finance_vault_v2'
+const STORAGE_ROLE_KEY = 'bizboard_active_role_v2'
+const STORAGE_DETAIL_FIELDS_KEY = 'bizboard_product_detail_fields_v1'
+
+export const DEFAULT_PRODUCT_DETAIL_FIELDS = [
+  'manufacturerModel',
+  'internalModel',
+  'productImageUrl',
+  'ean',
+  'unitsPerCarton',
+  'cartonDimensions',
+  'productDimensions',
+  'description',
+  'marketingLongImageUrl',
+] as const
 
 interface PublicSchemaSnapshot {
   products: ProductPublic[]
@@ -49,6 +67,8 @@ interface PublicSchemaSnapshot {
   reservations: StockReservation[]
   customFields: CustomFieldSchema[]
   announcements: Announcement[]
+  promoCampaigns: PromoCampaign[]
+  newProductLaunches: NewProductLaunch[]
   tasks: TaskItem[]
   customers: CustomerAccount[]
   auditLogs: AuditLogEntry[]
@@ -68,19 +88,33 @@ function inHoursIso(hours: number): string {
   return new Date(Date.now() + hours * 3600 * 1000).toISOString()
 }
 
+function formatNow(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(
+    now.getMinutes()
+  ).padStart(2, '0')}`
+}
+
 export const useBizBoardStore = defineStore('bizboard', () => {
-  // 當前職級角色（支援即時切換）
   const activeRole = ref<RoleId>(loadJson<RoleId>(STORAGE_ROLE_KEY, 'gm'))
   const activeTab = ref<WorkspaceTab>('radar')
+  const focusedTaskId = ref<string | null>(null)
   const toastMessage = ref<string | null>(null)
 
-  // === Schema 1: public（一般營運區）===
+  const productDetailVisibleFields = ref<string[]>(
+    loadJson<string[]>(STORAGE_DETAIL_FIELDS_KEY, [...DEFAULT_PRODUCT_DETAIL_FIELDS])
+  )
+
   const initialPublic = loadJson<PublicSchemaSnapshot>(STORAGE_PUBLIC_KEY, {
     products: structuredClone(SEED_PUBLIC_PRODUCTS),
     warehouses: structuredClone(SEED_WAREHOUSES),
     reservations: structuredClone(SEED_RESERVATIONS),
     customFields: structuredClone(SEED_CUSTOM_FIELDS),
     announcements: structuredClone(SEED_ANNOUNCEMENTS),
+    promoCampaigns: structuredClone(SEED_PROMO_CAMPAIGNS),
+    newProductLaunches: structuredClone(SEED_NEW_PRODUCT_LAUNCHES),
     tasks: structuredClone(SEED_TASKS),
     customers: structuredClone(SEED_CUSTOMERS),
     auditLogs: structuredClone(SEED_AUDIT_LOGS),
@@ -91,11 +125,12 @@ export const useBizBoardStore = defineStore('bizboard', () => {
   const reservations = ref<StockReservation[]>(initialPublic.reservations)
   const customFieldSchemas = ref<CustomFieldSchema[]>(initialPublic.customFields)
   const announcements = ref<Announcement[]>(initialPublic.announcements)
+  const promoCampaigns = ref<PromoCampaign[]>(initialPublic.promoCampaigns)
+  const newProductLaunches = ref<NewProductLaunch[]>(initialPublic.newProductLaunches)
   const tasks = ref<TaskItem[]>(initialPublic.tasks)
   const customers = ref<CustomerAccount[]>(initialPublic.customers)
   const auditLogs = ref<AuditLogEntry[]>(initialPublic.auditLogs)
 
-  // === Schema 2: finance_vault（機密保險庫，物理分鍵儲存）===
   const financeVaultCosts = ref<Record<string, ProductCostVault>>(
     loadJson<Record<string, ProductCostVault>>(
       STORAGE_VAULT_KEY,
@@ -103,7 +138,6 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     )
   )
 
-  // 自動同步至 LocalStorage 模擬持久化雙 Schema
   watch(
     [
       publicProducts,
@@ -111,6 +145,8 @@ export const useBizBoardStore = defineStore('bizboard', () => {
       reservations,
       customFieldSchemas,
       announcements,
+      promoCampaigns,
+      newProductLaunches,
       tasks,
       customers,
       auditLogs,
@@ -122,6 +158,8 @@ export const useBizBoardStore = defineStore('bizboard', () => {
         reservations: reservations.value,
         customFields: customFieldSchemas.value,
         announcements: announcements.value,
+        promoCampaigns: promoCampaigns.value,
+        newProductLaunches: newProductLaunches.value,
         tasks: tasks.value,
         customers: customers.value,
         auditLogs: auditLogs.value,
@@ -143,14 +181,34 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     localStorage.setItem(STORAGE_ROLE_KEY, JSON.stringify(role))
   })
 
-  // === 權限與當前使用者計算屬性 ===
+  watch(
+    productDetailVisibleFields,
+    (fields) => {
+      localStorage.setItem(STORAGE_DETAIL_FIELDS_KEY, JSON.stringify(fields))
+    },
+    { deep: true }
+  )
+
   const currentUser = computed(() => DEMO_USERS[activeRole.value])
   const currentPermission = computed(() => ROLE_PERMISSIONS[activeRole.value])
   const hasVaultAccess = computed(() => canAccessVault(activeRole.value))
 
   /**
-   * ACL-Before-UI：僅回傳當前角色有權限看見的自定義欄位定義
+   * 動態同步的通路圖片裁切規格（自動包含所有新增通路）
    */
+  const dynamicChannelImageSpecs = computed<ChannelImageSpec[]>(() =>
+    customers.value.map((c) => ({
+      id: c.channelKey,
+      channelName: `${c.name} (${c.imageSpec.width}×${c.imageSpec.height} ${c.imageSpec.format})`,
+      width: c.imageSpec.width,
+      height: c.imageSpec.height,
+      maxFileSizeKb: 600,
+      format: c.imageSpec.format,
+      contactEmail: c.contactEmail,
+      mailSubjectTemplate: `[${c.name} 長圖切片素材] {sku} {productName} - ${c.imageSpec.width}x${c.imageSpec.height}`,
+    }))
+  )
+
   const visibleCustomFields = computed(() =>
     filterVisibleFieldSchemas(
       customFieldSchemas.value,
@@ -159,14 +217,6 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     )
   )
 
-  /**
-   * ACL-Before-UI / ACL-Before-AI：
-   * 統一資料解析層，自動結合：
-   * - 多倉庫自由可售池 & 業務鎖定庫存
-   * - BOM 組合包短板最大可售組數
-   * - 角色權限過濾後的 finance_vault 機密成本（無權限者為 undefined）
-   * - 動態自定義欄位條件顯示與公式求值
-   */
   const resolvedProducts = computed<ProductResolvedView[]>(() => {
     const role = activeRole.value
     const userId = currentUser.value.id
@@ -209,7 +259,6 @@ export const useBizBoardStore = defineStore('bizboard', () => {
             )
           : undefined
 
-      // 計算可見的自定義欄位值（含公式欄位）
       const computedCustomValues: Record<string, string | number> = {}
       for (const schema of schemas) {
         if (schema.targetEntity !== 'product') continue
@@ -248,14 +297,13 @@ export const useBizBoardStore = defineStore('bizboard', () => {
   })
 
   /**
-   * 🚦 紅綠燈待辦雷達：動態彙整所有異常、跟催、效期、返利、沉默客戶與匯率波動
+   * 🚦 紅綠燈待辦雷達（已移除匯率波動預警）
    */
   const radarAlerts = computed<RadarAlert[]>(() => {
     const alerts: RadarAlert[] = []
 
-    // 1. 待簽核 / 實習生安全鎖異常（紅燈/黃燈）
     tasks.value
-      .filter((t) => t.status === 'pending')
+      .filter((t) => t.status === 'pending' && !t.isArchived && !t.isDeleted)
       .forEach((t) => {
         alerts.push({
           id: `rad-task-${t.id}`,
@@ -270,19 +318,18 @@ export const useBizBoardStore = defineStore('bizboard', () => {
         })
       })
 
-    // 2. 檔期自動恢復原價提醒
     alerts.push({
       id: 'rad-promo-restore',
       level: 'red',
       category: '檔期恢復原價',
       title: 'Momo 雙 12 檔期結束自動恢復原價倒數',
       detail: '12/15 00:00 系統將把「極淨空氣清淨機 Pro」等 2 品項恢復原價，請業務確認窗口回價截圖。',
-      actionLabel: '檢視商品價表',
-      targetTab: 'products',
+      actionLabel: '檢視檔期任務',
+      targetTab: 'tasks',
+      relatedId: 'task-3',
       timestamp: '12/15 00:00',
     })
 
-    // 3. 近效期 / 滯銷黃燈
     publicProducts.value
       .filter((p) => p.nearExpiryBatch)
       .forEach((p) => {
@@ -300,28 +347,6 @@ export const useBizBoardStore = defineStore('bizboard', () => {
         })
       })
 
-    // 4. 匯率波動預警（僅具 finance_vault 權限者顯示精確匯率數字）
-    if (hasVaultAccess.value) {
-      const airVault = financeVaultCosts.value['p-air']
-      if (
-        airVault?.lockedFxRate &&
-        airVault?.currentFxRate &&
-        airVault.currentFxRate > airVault.lockedFxRate * 1.03
-      ) {
-        alerts.push({
-          id: 'rad-fx-jpy',
-          level: 'red',
-          category: '匯率波動',
-          title: `日圓即期匯率 (${airVault.currentFxRate}) 超出鎖定匯率 (${airVault.lockedFxRate}) +5.2%`,
-          detail: '極淨空氣清淨機 Pro 預估進貨成本上升約 NT$ 328/台，建議檢視底線價或啟動緊急凍結。',
-          actionLabel: '開啟逆推試算',
-          targetTab: 'products',
-          timestamp: '即時匯率',
-        })
-      }
-    }
-
-    // 5. 年度返利達標進度（綠燈）與沉默客戶（黃燈）
     customers.value.forEach((c) => {
       const pct = Math.round((c.currentRevenueTwd / c.annualTargetTwd) * 100)
       if (pct >= 85) {
@@ -330,7 +355,7 @@ export const useBizBoardStore = defineStore('bizboard', () => {
           level: 'green',
           category: '返利達標',
           title: `${c.name} 年度返利達標率已達 ${pct}%`,
-          detail: `目前累計 NT$ ${(c.currentRevenueTwd / 10000).toFixed(0)} 萬，距下一階返利僅差 NT$ ${((c.nextTierThresholdTwd - c.currentRevenueTwd) / 10000).toFixed(0)} 萬，可趁春節衝刺。`,
+          detail: `目前累計 NT$ ${(c.currentRevenueTwd / 10000).toFixed(0)} 萬，距下一階返利僅差 NT$ ${Math.max(0, (c.nextTierThresholdTwd - c.currentRevenueTwd) / 10000).toFixed(0)} 萬。`,
           actionLabel: '檢視客戶檔案',
           targetTab: 'crm',
           relatedId: c.id,
@@ -365,22 +390,20 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     }, 3600)
   }
 
+  function navigateToTask(taskId: string) {
+    focusedTaskId.value = taskId
+    activeTab.value = 'tasks'
+  }
+
   function appendAuditLog(
     action: string,
     target: string,
     detail: string,
     severity: AuditLogEntry['severity'] = 'info'
   ) {
-    const now = new Date()
-    const ts = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-      now.getDate()
-    ).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(
-      now.getMinutes()
-    ).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
-
     auditLogs.value.unshift({
       id: `aud-${Date.now()}`,
-      timestamp: ts,
+      timestamp: `${formatNow()}:${String(new Date().getSeconds()).padStart(2, '0')}`,
       userId: currentUser.value.id,
       userName: currentUser.value.name,
       role: activeRole.value,
@@ -393,7 +416,7 @@ export const useBizBoardStore = defineStore('bizboard', () => {
 
   function switchRole(role: RoleId) {
     activeRole.value = role
-    if (role !== 'gm' && role !== 'pm' && activeTab.value === 'admin') {
+    if (!ROLE_PERMISSIONS[role].canManageAdminRules && activeTab.value === 'admin') {
       activeTab.value = 'radar'
     }
     const perm = ROLE_PERMISSIONS[role]
@@ -406,6 +429,87 @@ export const useBizBoardStore = defineStore('bizboard', () => {
       )
     }
     showToast(`已切換職級：${perm.label}`)
+  }
+
+  function addCustomerChannel(payload: {
+    name: string
+    channelType: string
+    defaultRebatePercent: number
+    defaultBackendFeePercent: number
+    defaultReturnRatePercent: number
+    contactEmail: string
+    imageWidth: number
+    imageHeight: number
+    imageFormat: 'JPG' | 'PNG' | 'WebP'
+    ownerId: string
+    ownerName: string
+  }) {
+    const channelKey = `ch_${Date.now().toString(36)}`
+    const newCust: CustomerAccount = {
+      id: `cust-${Date.now()}`,
+      channelKey,
+      name: payload.name.trim(),
+      channelType: payload.channelType,
+      ownerId: payload.ownerId,
+      ownerName: payload.ownerName,
+      annualTargetTwd: 3000000,
+      currentRevenueTwd: 0,
+      rebateTierPercent: 2.0,
+      nextTierThresholdTwd: 3000000,
+      defaultRebatePercent: payload.defaultRebatePercent,
+      defaultBackendFeePercent: payload.defaultBackendFeePercent,
+      defaultReturnRatePercent: payload.defaultReturnRatePercent,
+      imageSpec: {
+        width: payload.imageWidth,
+        height: payload.imageHeight,
+        format: payload.imageFormat,
+      },
+      silentDays: 0,
+      contactEmail: payload.contactEmail || 'ops@channel.example.tw',
+      contractEnd: '2027-12-31',
+      newProductMilestones: [
+        { stage: '1. 新品提報簡報寄送', done: false },
+        { stage: '2. 樣品評測與價格談定', done: false },
+        { stage: '3. 條碼建檔與箱規確認', done: false },
+        { stage: '4. 檔期與版位排定', done: false },
+        { stage: '5. 首批上架開賣完成', done: false },
+      ],
+      timeline: [
+        {
+          id: `tl-${Date.now()}`,
+          date: new Date().toISOString().slice(0, 10),
+          author: currentUser.value.name,
+          type: 'contract',
+          summary: `建立新合作通路「${payload.name}」（預設回饋 ${payload.defaultRebatePercent}% / 後扣 ${payload.defaultBackendFeePercent}%），指派負責業務：${payload.ownerName}。`,
+        },
+      ],
+      competitorAlerts: [],
+    }
+    customers.value.push(newCust)
+
+    // 同步為現有商品建立預設通路價（9 折牌價）
+    publicProducts.value.forEach((p) => {
+      p.channelPrices[channelKey] = Math.round(p.listPrice * 0.9)
+    })
+
+    appendAuditLog(
+      '新增合作通路 / 客戶',
+      channelKey,
+      `${newCust.name}（負責業務：${newCust.ownerName}）已同步至全站下拉選單與試算器`,
+      'info'
+    )
+    showToast(`🎉 已新增合作通路「${newCust.name}」，全站下拉選單與試算器已即時同步！`)
+    return newCust
+  }
+
+  function toggleProductDetailField(fieldKey: string) {
+    if (productDetailVisibleFields.value.includes(fieldKey)) {
+      productDetailVisibleFields.value = productDetailVisibleFields.value.filter(
+        (k) => k !== fieldKey
+      )
+    } else {
+      productDetailVisibleFields.value = [...productDetailVisibleFields.value, fieldKey]
+    }
   }
 
   function togglePriceFreeze(productId: string) {
@@ -512,7 +616,13 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     productId: string,
     channelKey: string,
     newPrice: number,
-    note: string
+    note: string,
+    options?: {
+      forceApprovalTask?: boolean
+      rebatePercent?: number
+      backendFeePercent?: number
+      returnRatePercent?: number
+    }
   ) {
     const prod = publicProducts.value.find((p) => p.id === productId)
     if (!prod) return
@@ -522,15 +632,16 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     }
 
     const oldPrice = prod.channelPrices[channelKey] ?? prod.listPrice
+    const cust = customers.value.find((c) => c.channelKey === channelKey)
+    const chName = cust?.name ?? channelKey
 
-    // 實習生 / 助理 / 業務皆不可直接改價，需進入簽核；主管/PM/GM 可直接更新
-    if (!currentPermission.value.canDirectEditPrice) {
+    if (!currentPermission.value.canDirectEditPrice || options?.forceApprovalTask) {
       const isSafetyLocked = currentPermission.value.requiresSafetyLockApproval
       tasks.value.unshift({
         id: `task-${Date.now()}`,
         type: 'price_approval',
-        title: `${isSafetyLocked ? '【實習生安全鎖】' : ''}${prod.name} (${channelKey}) 調價申請`,
-        description: note || `申請將 ${channelKey} 售價由 NT$ ${oldPrice} 調整為 NT$ ${newPrice}`,
+        title: `${isSafetyLocked ? '【實習生安全鎖】' : ''}${chName} - ${prod.name} 調價申請（NT$ ${oldPrice.toLocaleString()} -> NT$ ${newPrice.toLocaleString()}）`,
+        description: note || `申請將 ${chName} 售價由 NT$ ${oldPrice} 調整為 NT$ ${newPrice}`,
         assigneeId: 'u-sm',
         assigneeName: '黃淑芬 (業務經理)',
         creatorId: currentUser.value.id,
@@ -540,34 +651,39 @@ export const useBizBoardStore = defineStore('bizboard', () => {
         dueAt: '24 小時內',
         slaLabel: isSafetyLocked ? '安全鎖隔離待核' : '待主管簽核',
         productId: prod.id,
+        channelKey,
+        channelName: chName,
         currentPrice: oldPrice,
         proposedPrice: newPrice,
+        rebatePercent: options?.rebatePercent ?? cust?.defaultRebatePercent ?? 10,
+        backendFeePercent: options?.backendFeePercent ?? cust?.defaultBackendFeePercent ?? 5,
+        returnRatePercent: options?.returnRatePercent ?? cust?.defaultReturnRatePercent ?? 3,
         internSafetyLocked: isSafetyLocked,
       })
       appendAuditLog(
         isSafetyLocked ? '觸發安全鎖隔離' : '提交調價簽核單',
         prod.sku,
-        `${channelKey} 售價 ${oldPrice} -> ${newPrice}`,
+        `${chName} 售價 ${oldPrice} -> ${newPrice}`,
         isSafetyLocked ? 'warning' : 'info'
       )
       showToast(
         isSafetyLocked
           ? '🛡️ 實習生安全鎖生效：已轉入待主管簽核草稿區'
-          : '📨 已送出調價簽核申請至任務中心'
+          : `📨 已送出「${chName}」調價簽核單至任務中心`
       )
       return
     }
 
     prod.channelPrices[channelKey] = newPrice
-    prod.updatedAt = new Date().toLocaleString('zh-TW', { hour12: false })
+    prod.updatedAt = formatNow()
     prod.updatedBy = `${currentUser.value.name} (${currentUser.value.roleLabel})`
     appendAuditLog(
       '直接更新通路價格',
       prod.sku,
-      `${channelKey} 售價由 NT$ ${oldPrice} 更新為 NT$ ${newPrice}`,
+      `${chName} 售價由 NT$ ${oldPrice} 更新為 NT$ ${newPrice}`,
       'info'
     )
-    showToast(`✅ 已更新 ${prod.name} (${channelKey}) 售價為 NT$ ${newPrice.toLocaleString()}`)
+    showToast(`✅ 已更新 ${prod.name} (${chName}) 售價為 NT$ ${newPrice.toLocaleString()}`)
   }
 
   function applyExcelDiffRows(
@@ -591,7 +707,7 @@ export const useBizBoardStore = defineStore('bizboard', () => {
             prod.listPrice = r.listPrice
             prod.channelPrices.momo = r.momoPrice
             prod.channelPrices.dahua = r.dahuaPrice
-            prod.updatedAt = new Date().toLocaleString('zh-TW', { hour12: false })
+            prod.updatedAt = formatNow()
             prod.updatedBy = currentUser.value.name
           } else {
             submitPriceChange(
@@ -618,7 +734,7 @@ export const useBizBoardStore = defineStore('bizboard', () => {
           specSummary: '透過 Excel 智慧貼上建立',
           isPriceFrozen: false,
           customPublicValues: {},
-          updatedAt: new Date().toLocaleString('zh-TW', { hour12: false }),
+          updatedAt: formatNow(),
           updatedBy: currentUser.value.name,
         })
         appliedCount++
@@ -633,31 +749,138 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     showToast(`📥 已套用 ${appliedCount} 筆 Excel 異動項目`)
   }
 
-  function reviewTask(taskId: string, decision: 'approved' | 'rejected', note: string) {
+  function reviewTask(
+    taskId: string,
+    decision: 'approved' | 'rejected',
+    note: string,
+    adjustedPrice?: number
+  ) {
     if (!currentPermission.value.canApprovePricing) {
       showToast('權限不足：僅業務經理、PM 或總經理可執行簽核')
       return
     }
     const task = tasks.value.find((t) => t.id === taskId)
     if (!task) return
-    task.status = decision
-    task.reviewNotes = note || (decision === 'approved' ? '核准執行' : '退回重新評估')
 
-    if (decision === 'approved' && task.productId && task.proposedPrice) {
+    task.previousSnapshot = {
+      title: task.title,
+      description: task.description,
+      proposedPrice: task.proposedPrice,
+      status: task.status,
+      dueAt: task.dueAt,
+    }
+
+    const finalPrice =
+      typeof adjustedPrice === 'number' && adjustedPrice > 0
+        ? adjustedPrice
+        : task.proposedPrice
+
+    if (decision === 'approved' && finalPrice) {
+      task.proposedPrice = finalPrice
+    }
+
+    task.status = decision
+    task.reviewNotes =
+      note ||
+      (decision === 'approved'
+        ? `核准執行（核定售價 NT$ ${finalPrice?.toLocaleString() ?? '-'}）`
+        : '退回重新評估')
+
+    if (decision === 'approved' && task.productId && finalPrice) {
       const prod = publicProducts.value.find((p) => p.id === task.productId)
       if (prod) {
-        prod.channelPrices.dahua = task.proposedPrice
+        const chKey = task.channelKey ?? 'dahua'
+        prod.channelPrices[chKey] = finalPrice
+        prod.updatedAt = formatNow()
         prod.updatedBy = `${currentUser.value.name} (核准)`
       }
+      // 同步更新關聯檔期專案最後更新時間
+      promoCampaigns.value.forEach((c) => {
+        if (c.linkedTaskId === task.id) {
+          c.priceUpdatedAt = formatNow()
+        }
+      })
     }
 
     appendAuditLog(
       decision === 'approved' ? '核准調價任務' : '退回調價任務',
       task.id,
-      `${task.title}｜批示：${task.reviewNotes}`,
+      `${task.title}｜核定價：${finalPrice ?? '-'}｜批示：${task.reviewNotes}`,
       'info'
     )
-    showToast(decision === 'approved' ? '✅ 已核准並同步最新價格' : '↩️ 已退回該簽核申請')
+    showToast(
+      decision === 'approved'
+        ? `✅ 已核准並同步最新售價 NT$ ${finalPrice?.toLocaleString() ?? ''}`
+        : '↩️ 已退回該簽核申請'
+    )
+  }
+
+  function editTask(
+    taskId: string,
+    updates: { title: string; description: string; dueAt: string; proposedPrice?: number }
+  ) {
+    const task = tasks.value.find((t) => t.id === taskId)
+    if (!task) return
+    task.previousSnapshot = {
+      title: task.title,
+      description: task.description,
+      proposedPrice: task.proposedPrice,
+      status: task.status,
+      dueAt: task.dueAt,
+    }
+    task.title = updates.title
+    task.description = updates.description
+    task.dueAt = updates.dueAt
+    if (typeof updates.proposedPrice === 'number' && updates.proposedPrice > 0) {
+      task.proposedPrice = updates.proposedPrice
+    }
+    appendAuditLog('編輯任務卡片', task.id, `更新任務：${task.title}`, 'info')
+    showToast('✏️ 已更新任務卡片（可隨時點擊「復原」還原）')
+  }
+
+  function softDeleteTask(taskId: string) {
+    const task = tasks.value.find((t) => t.id === taskId)
+    if (!task) return
+    task.isDeleted = true
+    appendAuditLog('刪除任務卡片', task.id, `移入回收區：${task.title}`, 'warning')
+    showToast('🗑️ 已移入回收區（可至回收區點擊復原）')
+  }
+
+  function restoreTask(taskId: string) {
+    const task = tasks.value.find((t) => t.id === taskId)
+    if (!task) return
+    if (task.isDeleted) {
+      task.isDeleted = false
+      showToast('↩️ 已從回收區還原該任務卡片')
+      return
+    }
+    if (task.isArchived) {
+      task.isArchived = false
+      showToast('↩️ 已解除封存並移回進行中列表')
+      return
+    }
+    if (task.previousSnapshot) {
+      task.title = task.previousSnapshot.title
+      task.description = task.previousSnapshot.description
+      task.proposedPrice = task.previousSnapshot.proposedPrice
+      task.status = task.previousSnapshot.status
+      task.dueAt = task.previousSnapshot.dueAt
+      task.previousSnapshot = undefined
+      showToast('↩️ 已復原為上一版本狀態')
+    }
+  }
+
+  function toggleArchiveTask(taskId: string) {
+    const task = tasks.value.find((t) => t.id === taskId)
+    if (!task) return
+    task.isArchived = !task.isArchived
+    appendAuditLog(
+      task.isArchived ? '封存任務卡片' : '取消封存任務',
+      task.id,
+      task.title,
+      'info'
+    )
+    showToast(task.isArchived ? '📦 已封存至歷史封存分頁' : '↩️ 已移回日常待辦')
   }
 
   function toggleSalesChecklist(
@@ -692,6 +915,50 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     if (doneCount === task.milestones.length) {
       task.status = 'completed'
     }
+    // 同步首頁新品上市進度
+    newProductLaunches.value.forEach((l) => {
+      if (l.linkedTaskId === taskId) {
+        l.progressPercent = Math.round((doneCount / task.milestones!.length) * 100)
+        l.statusText = `進倉里程碑 ${doneCount}/${task.milestones!.length}`
+        l.infoUpdatedAt = formatNow()
+      }
+    })
+  }
+
+  function toggleCustomerMilestone(customerId: string, idx: number) {
+    if (!currentPermission.value.canUpdateCrmProgress) {
+      showToast('權限不足：僅業務、業務經理、PM 或 GM 可更新客戶進度')
+      return
+    }
+    const cust = customers.value.find((c) => c.id === customerId)
+    if (!cust?.newProductMilestones?.[idx]) return
+    cust.newProductMilestones[idx].done = !cust.newProductMilestones[idx].done
+    cust.silentDays = 0
+    showToast(`✅ 已更新「${cust.name}」新品上架進度節點`)
+  }
+
+  function addCustomerTimelineEntry(
+    customerId: string,
+    payload: { type: 'visit' | 'negotiation' | 'contract' | 'promo'; summary: string; addRevenueTwd?: number }
+  ) {
+    if (!currentPermission.value.canUpdateCrmProgress) {
+      showToast('權限不足：僅業務與主管可新增拜訪紀錄')
+      return
+    }
+    const cust = customers.value.find((c) => c.id === customerId)
+    if (!cust) return
+    cust.timeline.unshift({
+      id: `tl-${Date.now()}`,
+      date: new Date().toISOString().slice(0, 10),
+      author: currentUser.value.name,
+      type: payload.type,
+      summary: payload.summary,
+    })
+    cust.silentDays = 0
+    if (payload.addRevenueTwd && payload.addRevenueTwd > 0) {
+      cust.currentRevenueTwd += payload.addRevenueTwd
+    }
+    showToast(`📝 已新增「${cust.name}」拜訪與合約進度紀錄`)
   }
 
   function addCustomFieldSchema(payload: Omit<CustomFieldSchema, 'id' | 'createdAt' | 'createdBy'>) {
@@ -707,7 +974,6 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     }
     customFieldSchemas.value.push(schema)
 
-    // 為現有商品塞入範例初始值，讓動態長出的欄位立即可見效果
     publicProducts.value.forEach((p, i) => {
       if (schema.fieldType === 'formula') return
       const sampleVal =
@@ -750,26 +1016,31 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     )
   }
 
-  function updateProductCustomValue(
-    productId: string,
-    key: string,
-    value: string | number,
-    isSecret: boolean
+  function updateCustomFieldSchema(
+    id: string,
+    updates: Partial<Omit<CustomFieldSchema, 'id' | 'key' | 'createdAt' | 'createdBy'>>
   ) {
-    if (isSecret) {
-      if (!hasVaultAccess.value) {
-        showToast('🔒 無權限寫入機密欄位')
-        return
-      }
-      if (financeVaultCosts.value[productId]) {
-        financeVaultCosts.value[productId].customSecretValues[key] = value
-      }
-    } else {
-      const prod = publicProducts.value.find((p) => p.id === productId)
-      if (prod) {
-        prod.customPublicValues[key] = value
-      }
+    if (!currentPermission.value.canManageAdminRules) {
+      showToast('權限不足')
+      return
     }
+    const target = customFieldSchemas.value.find((f) => f.id === id)
+    if (!target) return
+    Object.assign(target, updates)
+    appendAuditLog('修改動態客製欄位', target.key, `已更新欄位「${target.label}」設定`, 'info')
+    showToast(`✏️ 已更新動態欄位「${target.label}」並同步至全站表單`)
+  }
+
+  function deleteCustomFieldSchema(id: string) {
+    if (!currentPermission.value.canManageAdminRules) {
+      showToast('權限不足')
+      return
+    }
+    const target = customFieldSchemas.value.find((f) => f.id === id)
+    if (!target) return
+    customFieldSchemas.value = customFieldSchemas.value.filter((f) => f.id !== id)
+    appendAuditLog('刪除動態客製欄位', target.key, `已移除欄位「${target.label}」`, 'warning')
+    showToast(`🗑️ 已刪除動態欄位「${target.label}」`)
   }
 
   function executeHandover(fromUserId: string, toUserId: string, toUserName: string) {
@@ -839,51 +1110,69 @@ export const useBizBoardStore = defineStore('bizboard', () => {
   function resetDemoData() {
     localStorage.removeItem(STORAGE_PUBLIC_KEY)
     localStorage.removeItem(STORAGE_VAULT_KEY)
+    localStorage.removeItem(STORAGE_DETAIL_FIELDS_KEY)
     publicProducts.value = structuredClone(SEED_PUBLIC_PRODUCTS)
     warehouses.value = structuredClone(SEED_WAREHOUSES)
     reservations.value = structuredClone(SEED_RESERVATIONS)
     customFieldSchemas.value = structuredClone(SEED_CUSTOM_FIELDS)
     announcements.value = structuredClone(SEED_ANNOUNCEMENTS)
+    promoCampaigns.value = structuredClone(SEED_PROMO_CAMPAIGNS)
+    newProductLaunches.value = structuredClone(SEED_NEW_PRODUCT_LAUNCHES)
     tasks.value = structuredClone(SEED_TASKS)
     customers.value = structuredClone(SEED_CUSTOMERS)
     auditLogs.value = structuredClone(SEED_AUDIT_LOGS)
     financeVaultCosts.value = structuredClone(SEED_VAULT_COSTS)
+    productDetailVisibleFields.value = [...DEFAULT_PRODUCT_DETAIL_FIELDS]
     showToast('🔄 已重置所有雙 Schema 模擬範例資料')
   }
 
   return {
     activeRole,
     activeTab,
+    focusedTaskId,
     toastMessage,
     currentUser,
     currentPermission,
     hasVaultAccess,
+    productDetailVisibleFields,
     publicProducts,
     warehouses,
     reservations,
     customFieldSchemas,
     visibleCustomFields,
     resolvedProducts,
+    dynamicChannelImageSpecs,
     announcements,
+    promoCampaigns,
+    newProductLaunches,
     tasks,
     customers,
     auditLogs,
     radarAlerts,
-    // 僅供 Excel 引擎在系統層檢核紅線底價（不直接暴露給 UI 呈現）
     _systemVaultForRuleGuard: financeVaultCosts,
     switchRole,
+    navigateToTask,
     showToast,
     appendAuditLog,
+    addCustomerChannel,
+    toggleProductDetailField,
     togglePriceFreeze,
     createStockReservation,
     releaseReservation,
     submitPriceChange,
     applyExcelDiffRows,
     reviewTask,
+    editTask,
+    softDeleteTask,
+    restoreTask,
+    toggleArchiveTask,
     toggleSalesChecklist,
     toggleMilestone,
+    toggleCustomerMilestone,
+    addCustomerTimelineEntry,
     addCustomFieldSchema,
-    updateProductCustomValue,
+    updateCustomFieldSchema,
+    deleteCustomFieldSchema,
     executeHandover,
     addCompetitorAlert,
     resetDemoData,

@@ -7,11 +7,8 @@ import type { ReversePricingInput, ReversePricingResult } from '@/types/domain'
  * 設目標含稅實收為 T (targetNetTwd)，營業稅率為 taxRate（預設 5%），
  * 通路各項扣點總和為 D = 回饋% + 後扣% + 退貨率% + 動態不固定成本%。
  *
- * 未稅目標淨收 = T / (1 + taxRate)
- * 建議未稅售價 = 未稅目標淨收 / (1 - D)
- * 建議含稅售價 = 建議未稅售價 * (1 + taxRate) = T / (1 - D)
- *
- * 亦同步計算實際扣點金額、營業稅額與紅線底價檢核。
+ * 建議含稅售價 = T / (1 - D)
+ * 建議未稅售價 = 建議含稅售價 / (1 + taxRate)
  */
 export function calculateReversePricing(
   input: ReversePricingInput
@@ -76,6 +73,47 @@ export function calculateReversePricing(
     isValid: true,
     isBelowFloor,
     floorDiffTwd,
+  }
+}
+
+export interface NetRevenueSimulation {
+  sellPriceTwd: number
+  totalDeductionPercent: number
+  deductionAmountTwd: number
+  estimatedNetTwd: number
+  marginPercent?: number
+  isBelowFloor: boolean
+}
+
+/**
+ * 正向實收試算（供主管簽核調價面板即時調整核准售價使用）
+ */
+export function calculateNetRevenueFromPrice(
+  sellPriceTwd: number,
+  totalDeductionPercent: number,
+  costTwd?: number,
+  floorPriceTwd?: number
+): NetRevenueSimulation {
+  const safePrice = Math.max(0, sellPriceTwd)
+  const safeDeduct = Math.min(95, Math.max(0, totalDeductionPercent))
+  const deductionAmountTwd = round2(safePrice * (safeDeduct / 100))
+  const estimatedNetTwd = round2(safePrice - deductionAmountTwd)
+  const marginPercent =
+    typeof costTwd === 'number' && estimatedNetTwd > 0
+      ? round2(((estimatedNetTwd - costTwd) / estimatedNetTwd) * 100)
+      : undefined
+  const isBelowFloor =
+    typeof floorPriceTwd === 'number' && floorPriceTwd > 0
+      ? safePrice < floorPriceTwd
+      : false
+
+  return {
+    sellPriceTwd: safePrice,
+    totalDeductionPercent: safeDeduct,
+    deductionAmountTwd,
+    estimatedNetTwd,
+    marginPercent,
+    isBelowFloor,
   }
 }
 

@@ -2,20 +2,28 @@
 import { ref } from 'vue'
 import {
   ArrowRightLeft,
+  Building2,
   Lock,
+  Pencil,
   Plus,
+  Save,
   ScrollText,
   Settings,
   Sparkles,
+  Trash2,
 } from 'lucide-vue-next'
+import AddChannelModal from '@/components/common/AddChannelModal.vue'
+import { SALES_STAFF_LIST } from '@/config/roles'
 import { useBizBoardStore } from '@/stores/useBizBoardStore'
-import type { CustomFieldType } from '@/types/domain'
+import type { CustomFieldSchema, CustomFieldType } from '@/types/domain'
 
 const store = useBizBoardStore()
+const showAddChannelModal = ref(false)
 
 // 新增動態客製欄位表單
 const fieldLabel = ref('')
 const fieldKey = ref('')
+const fieldHint = ref('')
 const fieldType = ref<CustomFieldType>('text')
 const isSecret = ref(false)
 const showWhenType = ref<string>('all')
@@ -23,22 +31,33 @@ const lookupSource = ref<'warehouses' | 'customers' | 'suppliers'>('warehouses')
 const formulaExpr = ref('momoPrice - baseCostTwd')
 const selectOptionsText = ref('A級主力,B級常規,C級出清')
 
+// 編輯動態欄位狀態
+const editingFieldId = ref<string | null>(null)
+const editForm = ref({
+  label: '',
+  hint: '',
+  isSecret: false,
+  lookupSource: 'warehouses' as 'warehouses' | 'customers' | 'suppliers',
+  showWhenType: 'all',
+  formula: '',
+})
+const confirmDeleteFieldId = ref<string | null>(null)
+
 // 一鍵交接表單
 const handoverFrom = ref('u-sales-1')
-const handoverTo = ref('u-sm')
+const handoverTo = ref('u-sales-2')
 
 function handleAddField() {
   if (!fieldLabel.value.trim()) {
     store.showToast('請輸入欄位顯示名稱')
     return
   }
-  const normalizedKey =
-    fieldKey.value.trim() ||
-    `cf_${Date.now().toString(36)}`
+  const normalizedKey = fieldKey.value.trim() || `cf_${Date.now().toString(36)}`
 
   store.addCustomFieldSchema({
     key: normalizedKey,
     label: fieldLabel.value.trim(),
+    hint: fieldHint.value.trim() || undefined,
     fieldType: fieldType.value,
     isSecret: isSecret.value,
     targetEntity: 'product',
@@ -56,16 +75,68 @@ function handleAddField() {
 
   fieldLabel.value = ''
   fieldKey.value = ''
+  fieldHint.value = ''
+}
+
+function startEditField(cf: CustomFieldSchema) {
+  editingFieldId.value = cf.id
+  confirmDeleteFieldId.value = null
+  editForm.value = {
+    label: cf.label,
+    hint: cf.hint ?? '',
+    isSecret: cf.isSecret,
+    lookupSource: cf.lookupSource ?? 'warehouses',
+    showWhenType: cf.showWhen?.equals ?? 'all',
+    formula: cf.formula ?? '',
+  }
+}
+
+function saveEditField(cf: CustomFieldSchema) {
+  store.updateCustomFieldSchema(cf.id, {
+    label: editForm.value.label.trim() || cf.label,
+    hint: editForm.value.hint.trim() || undefined,
+    isSecret: editForm.value.isSecret,
+    lookupSource: cf.fieldType === 'lookup' ? editForm.value.lookupSource : cf.lookupSource,
+    formula: cf.fieldType === 'formula' ? editForm.value.formula : cf.formula,
+    showWhen:
+      editForm.value.showWhenType !== 'all'
+        ? { field: 'type', equals: editForm.value.showWhenType }
+        : undefined,
+  })
+  editingFieldId.value = null
+}
+
+function executeDeleteField(id: string) {
+  store.deleteCustomFieldSchema(id)
+  confirmDeleteFieldId.value = null
 }
 
 function handleHandover() {
-  const targetName = handoverTo.value === 'u-sm' ? '黃淑芬 (業務經理)' : '吳雅婷 (業務助理)'
-  store.executeHandover(handoverFrom.value, handoverTo.value, targetName)
+  const target = SALES_STAFF_LIST.find((s) => s.id === handoverTo.value)
+  store.executeHandover(handoverFrom.value, handoverTo.value, target?.label ?? '代理人')
 }
 </script>
 
 <template>
   <div class="space-y-6">
+    <!-- 頂部快捷：動態新增合作通路入口 -->
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/50 px-5 py-3.5">
+      <div class="flex items-center gap-2 text-xs text-indigo-950">
+        <Building2 class="h-4 w-4 text-indigo-600" />
+        <span>
+          <strong>全站合作通路管理：</strong>目前共有 <strong>{{ store.customers.length }}</strong> 個合作通路，新增後自動同步至價格中台、切片規格與逆推計價器。
+        </span>
+      </div>
+      <button
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+        @click="showAddChannelModal = true"
+      >
+        <Plus class="h-4 w-4" />
+        ＋ 新增合作通路 / 客戶
+      </button>
+    </div>
+
     <!-- 區塊 1：動態自定義欄位與公式中心 -->
     <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <div class="flex items-center gap-2 border-b border-slate-100 pb-4">
@@ -75,7 +146,7 @@ function handleHandover() {
             ⚙️ 動態自定義欄位與公式中心（custom_field_schemas）
           </h2>
           <p class="text-xs text-slate-500">
-            新增後「商品與通路價格中台」試算表立即動態長出該欄位；勾選 🔒 機密欄位將自動寫入 finance_vault 並對業務角色完全隱藏。
+            支援即時新增、修改與刪除欄位；所有變更立即同步至「商品與通路價格中台」與「商品主檔彈窗」。
           </p>
         </div>
       </div>
@@ -91,22 +162,17 @@ function handleHandover() {
           <div class="grid grid-cols-2 gap-2.5 text-xs">
             <div>
               <label class="font-medium text-slate-700">欄位名稱 *</label>
-              <input
-                v-model="fieldLabel"
-                type="text"
-                placeholder="例如：隱藏返利金額"
-                class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
-              />
+              <input v-model="fieldLabel" type="text" placeholder="例如：隱藏返利金額" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
             </div>
             <div>
               <label class="font-medium text-slate-700">欄位代碼 (選填)</label>
-              <input
-                v-model="fieldKey"
-                type="text"
-                placeholder="例如：secret_bonus"
-                class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono"
-              />
+              <input v-model="fieldKey" type="text" placeholder="secret_bonus" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono" />
             </div>
+          </div>
+
+          <div class="text-xs">
+            <label class="font-medium text-slate-700">欄位提示文字 (選填)</label>
+            <input v-model="fieldHint" type="text" placeholder="說明此欄位的填寫規範或用途" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5" />
           </div>
 
           <div class="grid grid-cols-2 gap-2.5 text-xs">
@@ -146,14 +212,14 @@ function handleHandover() {
           </div>
 
           <div v-if="fieldType === 'formula'" class="text-xs">
-            <label class="font-medium text-slate-700">計算公式（可用變數：listPrice, momoPrice, dahuaPrice, baseCostTwd）</label>
+            <label class="font-medium text-slate-700">計算公式（變數：listPrice, momoPrice, dahuaPrice, baseCostTwd）</label>
             <input v-model="formulaExpr" type="text" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono" />
           </div>
 
           <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs font-semibold text-amber-900">
             <input v-model="isSecret" type="checkbox" class="h-4 w-4 rounded text-amber-600" />
             <Lock class="h-3.5 w-3.5 text-amber-700" />
-            設為 🔒 機密欄位（寫入 finance_vault，業務/助理/工讀生完全隱藏）
+            設為 🔒 機密欄位（寫入 finance_vault）
           </label>
 
           <button
@@ -166,35 +232,126 @@ function handleHandover() {
           </button>
         </div>
 
-        <!-- 右側已建立欄位清單 -->
+        <!-- 右側已生效欄位清單（支援修改與二次確認刪除） -->
         <div class="lg:col-span-3">
           <div class="mb-2 text-xs font-bold text-slate-700">
-            目前生效的動態欄位定義（共 {{ store.customFieldSchemas.length }} 欄）
+            已生效的動態自定義欄位定義（共 {{ store.customFieldSchemas.length }} 欄）
           </div>
-          <div class="space-y-2">
+          <div class="space-y-2.5">
             <div
               v-for="cf in store.customFieldSchemas"
               :key="cf.id"
-              class="flex items-center justify-between rounded-xl border p-3 text-xs"
+              class="rounded-xl border p-3.5 text-xs"
               :class="cf.isSecret ? 'border-amber-200 bg-amber-50/50' : 'border-slate-200 bg-slate-50/50'"
             >
-              <div>
-                <div class="flex items-center gap-2 font-bold text-slate-900">
-                  <span>{{ cf.isSecret ? '🔒' : '✨' }} {{ cf.label }}</span>
-                  <span class="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500 ring-1 ring-slate-200">
-                    {{ cf.key }}
-                  </span>
-                  <span class="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] text-indigo-800">
-                    {{ cf.fieldType }}
-                  </span>
+              <!-- 編輯表單 -->
+              <div v-if="editingFieldId === cf.id" class="space-y-2.5">
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="font-semibold text-slate-600">欄位名稱</label>
+                    <input v-model="editForm.label" type="text" class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5" />
+                  </div>
+                  <div>
+                    <label class="font-semibold text-slate-600">提示文字</label>
+                    <input v-model="editForm.hint" type="text" class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5" />
+                  </div>
                 </div>
-                <div class="mt-1 text-[11px] text-slate-500">
-                  儲存區：{{ cf.isSecret ? 'finance_vault（機密隔離）' : 'public（一般公開）' }}
-                  <span v-if="cf.showWhen">｜ 條件：{{ cf.showWhen.field }} = {{ cf.showWhen.equals }}</span>
-                  <span v-if="cf.formula">｜ 公式：{{ cf.formula }}</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="font-semibold text-slate-600">顯示條件</label>
+                    <select v-model="editForm.showWhenType" class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5">
+                      <option value="all">全商品顯示</option>
+                      <option value="physical">僅實體商品顯示</option>
+                      <option value="bom_bundle">僅 BOM 組合包顯示</option>
+                      <option value="software">僅軟體授權顯示</option>
+                    </select>
+                  </div>
+                  <div v-if="cf.fieldType === 'formula'">
+                    <label class="font-semibold text-slate-600">計算公式</label>
+                    <input v-model="editForm.formula" type="text" class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono" />
+                  </div>
+                  <div v-else-if="cf.fieldType === 'lookup'">
+                    <label class="font-semibold text-slate-600">跨表參照來源</label>
+                    <select v-model="editForm.lookupSource" class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5">
+                      <option value="warehouses">倉庫主檔</option>
+                      <option value="customers">客戶主檔</option>
+                      <option value="suppliers">供應商主檔</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="flex cursor-pointer items-center gap-2 font-semibold text-amber-900">
+                  <input v-model="editForm.isSecret" type="checkbox" class="h-3.5 w-3.5" />
+                  設為 🔒 機密欄位
+                </label>
+                <div class="flex justify-end gap-2">
+                  <button type="button" class="rounded border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-600" @click="editingFieldId = null">
+                    取消
+                  </button>
+                  <button type="button" class="inline-flex items-center gap-1 rounded bg-indigo-600 px-3 py-1 font-semibold text-white" @click="saveEditField(cf)">
+                    <Save class="h-3.5 w-3.5" />
+                    儲存同步
+                  </button>
                 </div>
               </div>
-              <span class="text-[11px] text-slate-400">{{ cf.createdBy }}</span>
+
+              <!-- 檢視狀態 -->
+              <div v-else class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2 font-bold text-slate-900">
+                    <span>{{ cf.isSecret ? '🔒' : '✨' }} {{ cf.label }}</span>
+                    <span class="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500 ring-1 ring-slate-200">
+                      {{ cf.key }}
+                    </span>
+                    <span class="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] text-indigo-800">
+                      {{ cf.fieldType }}
+                    </span>
+                  </div>
+                  <div v-if="cf.hint" class="mt-1 text-[11px] text-slate-600">{{ cf.hint }}</div>
+                  <div class="mt-1 text-[11px] text-slate-500">
+                    儲存區：{{ cf.isSecret ? 'finance_vault' : 'public' }}
+                    <span v-if="cf.showWhen">｜ 條件：{{ cf.showWhen.field }} = {{ cf.showWhen.equals }}</span>
+                    <span v-if="cf.formula">｜ 公式：{{ cf.formula }}</span>
+                  </div>
+                </div>
+
+                <!-- 修改 / 刪除（二次確認防呆） -->
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+                    @click="startEditField(cf)"
+                  >
+                    <Pencil class="h-3 w-3" />
+                    修改
+                  </button>
+
+                  <template v-if="confirmDeleteFieldId === cf.id">
+                    <button
+                      type="button"
+                      class="rounded-md bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+                      @click="executeDeleteField(cf.id)"
+                    >
+                      確認刪除？
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-600"
+                      @click="confirmDeleteFieldId = null"
+                    >
+                      取消
+                    </button>
+                  </template>
+                  <button
+                    v-else
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                    @click="confirmDeleteFieldId = cf.id"
+                  >
+                    <Trash2 class="h-3 w-3" />
+                    刪除
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -215,15 +372,13 @@ function handleHandover() {
           <div>
             <label class="font-semibold text-slate-700">移出人員（請假 / 離職）</label>
             <select v-model="handoverFrom" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
-              <option value="u-sales-1">王小明（資深業務）</option>
-              <option value="u-asst">吳雅婷（業務助理）</option>
+              <option v-for="s in SALES_STAFF_LIST" :key="s.id" :value="s.id">{{ s.label }}</option>
             </select>
           </div>
           <div>
             <label class="font-semibold text-slate-700">接手代理人</label>
             <select v-model="handoverTo" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
-              <option value="u-sm">黃淑芬（業務經理）</option>
-              <option value="u-asst">吳雅婷（業務助理）</option>
+              <option v-for="s in SALES_STAFF_LIST" :key="s.id" :value="s.id">{{ s.label }}</option>
             </select>
           </div>
           <button
@@ -243,7 +398,7 @@ function handleHandover() {
             <ScrollText class="h-5 w-5 text-amber-600" />
             <h3 class="text-sm font-bold text-slate-900">機密查閱與關鍵操作稽核日誌</h3>
           </div>
-          <span class="text-xs text-slate-500">共 {{ store.auditLogs.length }} 筆不可竄改軌跡</span>
+          <span class="text-xs text-slate-500">共 {{ store.auditLogs.length }} 筆</span>
         </div>
         <div class="mt-3 max-h-64 overflow-y-auto">
           <table class="w-full text-left text-xs">
@@ -286,5 +441,7 @@ function handleHandover() {
         </div>
       </section>
     </div>
+
+    <AddChannelModal v-if="showAddChannelModal" @close="showAddChannelModal = false" />
   </div>
 </template>

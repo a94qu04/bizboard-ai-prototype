@@ -6,6 +6,7 @@ export interface SlicePlanItem {
   scaledYStart: number
   scaledYEnd: number
   contentHeight: number
+  outputHeight: number
   paddingBottom: number
 }
 
@@ -17,6 +18,8 @@ export interface SlicePlanResult {
   scaleRatio: number
   scaledTotalHeight: number
   totalSlices: number
+  hasRemainderHeight: boolean
+  padLastSlice: boolean
   lastSlicePaddingPx: number
   slices: SlicePlanItem[]
 }
@@ -26,14 +29,17 @@ export interface SlicePlanResult {
  *
  * 1. 先將原圖等比例縮放至 targetWidth（例如 2000×20000 -> 1000×10000）
  * 2. 再依 targetSliceHeight 垂直連續切片（例如每張 1000×1000，共 10 張）
- * 3. 若最後一張高度不足 targetSliceHeight，自動計算末張補白像素（paddingBottom）
+ * 3. 若最後一張高度不足 targetSliceHeight：
+ *    - 當 padLastSlice = true：自動計算末張補白像素（paddingBottom），輸出高度補齊至 targetSliceHeight
+ *    - 當 padLastSlice = false：不補白，維持原裁切剩餘高度（contentHeight）輸出
  */
 export function computeImageSlicePlan(
   originalWidth: number,
   originalHeight: number,
   targetWidth: number,
   targetSliceHeight: number,
-  filePrefix: string = 'slice'
+  filePrefix: string = 'slice',
+  padLastSlice: boolean = false
 ): SlicePlanResult {
   if (
     originalWidth <= 0 ||
@@ -49,6 +55,8 @@ export function computeImageSlicePlan(
       scaleRatio: 0,
       scaledTotalHeight: 0,
       totalSlices: 0,
+      hasRemainderHeight: false,
+      padLastSlice,
       lastSlicePaddingPx: 0,
       slices: [],
     }
@@ -60,12 +68,20 @@ export function computeImageSlicePlan(
 
   const slices: SlicePlanItem[] = []
   let lastSlicePaddingPx = 0
+  let hasRemainderHeight = false
 
   for (let i = 0; i < totalSlices; i++) {
     const scaledYStart = i * targetSliceHeight
     const scaledYEnd = Math.min(scaledTotalHeight, (i + 1) * targetSliceHeight)
     const contentHeight = scaledYEnd - scaledYStart
-    const paddingBottom = Math.max(0, targetSliceHeight - contentHeight)
+    const shortfall = Math.max(0, targetSliceHeight - contentHeight)
+    if (shortfall > 0) {
+      hasRemainderHeight = true
+    }
+
+    const paddingBottom = padLastSlice ? shortfall : 0
+    const outputHeight = contentHeight + paddingBottom
+
     if (i === totalSlices - 1) {
       lastSlicePaddingPx = paddingBottom
     }
@@ -81,6 +97,7 @@ export function computeImageSlicePlan(
       scaledYStart,
       scaledYEnd,
       contentHeight,
+      outputHeight,
       paddingBottom,
     })
   }
@@ -93,6 +110,8 @@ export function computeImageSlicePlan(
     scaleRatio: Math.round(scaleRatio * 10000) / 10000,
     scaledTotalHeight,
     totalSlices,
+    hasRemainderHeight,
+    padLastSlice,
     lastSlicePaddingPx,
     slices,
   }

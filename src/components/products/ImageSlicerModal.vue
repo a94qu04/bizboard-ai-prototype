@@ -1,21 +1,43 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { Download, Mail, Scissors, X } from 'lucide-vue-next'
-import { CHANNEL_IMAGE_SPECS } from '@/config/channels'
+import { computed, ref, watch } from 'vue'
+import { Download, ImagePlus, Mail, Scissors, X } from 'lucide-vue-next'
 import { computeImageSlicePlan } from '@/core/imageSlicerEngine'
 import { useBizBoardStore } from '@/stores/useBizBoardStore'
 
 const emit = defineEmits<{ close: [] }>()
 const store = useBizBoardStore()
 
-const selectedSpecId = ref<string>('momo')
+const selectedSpecId = ref<string>(store.dynamicChannelImageSpecs[0]?.id ?? 'momo')
+const useCustomDimensions = ref<boolean>(false)
+const customWidth = ref<number>(1000)
+const customHeight = ref<number>(1000)
+const padLastSlice = ref<boolean>(false)
+
 const originalWidth = ref<number>(2000)
 const originalHeight = ref<number>(20000)
+const uploadedFileName = ref<string>('內建測試長圖 (2000×20000 比例畫布)')
 const selectedProductId = ref<string>('p-air')
 const showMailDraft = ref(false)
 
 const currentSpec = computed(
-  () => CHANNEL_IMAGE_SPECS.find((s) => s.id === selectedSpecId.value) ?? CHANNEL_IMAGE_SPECS[0]
+  () =>
+    store.dynamicChannelImageSpecs.find((s) => s.id === selectedSpecId.value) ??
+    store.dynamicChannelImageSpecs[0]
+)
+
+watch(currentSpec, (spec) => {
+  if (spec && !useCustomDimensions.value) {
+    customWidth.value = spec.width
+    customHeight.value = spec.height
+  }
+})
+
+const effectiveTargetWidth = computed(() =>
+  useCustomDimensions.value ? Math.max(100, customWidth.value) : currentSpec.value?.width ?? 1000
+)
+
+const effectiveTargetHeight = computed(() =>
+  useCustomDimensions.value ? Math.max(100, customHeight.value) : currentSpec.value?.height ?? 1000
 )
 
 const currentProduct = computed(
@@ -26,21 +48,44 @@ const plan = computed(() =>
   computeImageSlicePlan(
     originalWidth.value,
     originalHeight.value,
-    currentSpec.value.width,
-    currentSpec.value.height,
-    `${currentProduct.value.sku}_${currentSpec.value.id}`
+    effectiveTargetWidth.value,
+    effectiveTargetHeight.value,
+    `${currentProduct.value.sku}_${useCustomDimensions.value ? 'custom' : currentSpec.value.id}`,
+    padLastSlice.value
   )
 )
 
 const mailSubject = computed(() =>
-  currentSpec.value.mailSubjectTemplate
+  (currentSpec.value?.mailSubjectTemplate ?? '[商品切片素材] {sku} {productName}')
     .replace('{sku}', currentProduct.value.sku)
     .replace('{productName}', currentProduct.value.name)
 )
 
+function handleImageUpload(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  const url = URL.createObjectURL(file)
+  const img = new Image()
+  img.onload = () => {
+    originalWidth.value = img.naturalWidth
+    originalHeight.value = img.naturalHeight
+    uploadedFileName.value = file.name
+    URL.revokeObjectURL(url)
+    store.showToast(`🖼️ 已載入圖片：${file.name}（原始尺寸 ${img.naturalWidth}×${img.naturalHeight} px）`)
+  }
+  img.src = url
+}
+
+function loadUnevenDemo() {
+  originalWidth.value = 2000
+  originalHeight.value = 5500
+  uploadedFileName.value = '非整除測試長圖 (2000×5500)'
+}
+
 function simulateZipDownload() {
   store.showToast(
-    `📦 已打包 ${plan.value.totalSlices} 張 ${currentSpec.value.width}×${currentSpec.value.height} ${currentSpec.value.format} 切片檔案（模擬 ZIP 下載完成）`
+    `📦 已打包 ${plan.value.totalSlices} 張切片（末張補白：${padLastSlice.value ? '已啟用' : '維持原剩餘高度'}）`
   )
 }
 </script>
@@ -63,6 +108,33 @@ function simulateZipDownload() {
       <div class="grid grid-cols-1 gap-6 p-6 md:grid-cols-5">
         <!-- 左側參數與切片清單 -->
         <div class="space-y-4 md:col-span-3">
+          <!-- 來源圖片資訊與上傳 -->
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-slate-800">來源圖片原始實際尺寸：</div>
+                <div class="mt-0.5 font-mono text-sm font-extrabold text-indigo-700">
+                  {{ originalWidth }} × {{ originalHeight }} px
+                </div>
+                <div class="text-[11px] text-slate-500">{{ uploadedFileName }}</div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <label class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 font-semibold text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50">
+                  <ImagePlus class="h-3.5 w-3.5" />
+                  上傳本機圖片
+                  <input type="file" accept="image/*" class="hidden" @change="handleImageUpload" />
+                </label>
+                <button
+                  type="button"
+                  class="rounded-lg bg-white px-2.5 py-1.5 font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
+                  @click="loadUnevenDemo"
+                >
+                  測試非整除長圖
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label class="block text-xs font-semibold text-slate-600">套用商品</label>
@@ -73,49 +145,84 @@ function simulateZipDownload() {
               </select>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600">目標通路圖片規格</label>
-              <select v-model="selectedSpecId" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
-                <option v-for="spec in CHANNEL_IMAGE_SPECS" :key="spec.id" :value="spec.id">
+              <label class="block text-xs font-semibold text-slate-600">預設通路圖片規格</label>
+              <select
+                v-model="selectedSpecId"
+                :disabled="useCustomDimensions"
+                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs disabled:bg-slate-100"
+              >
+                <option v-for="spec in store.dynamicChannelImageSpecs" :key="spec.id" :value="spec.id">
                   {{ spec.channelName }}
                 </option>
               </select>
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-            <div>
-              <label class="font-medium text-slate-600">來源測試長圖寬度 (px)</label>
-              <input v-model.number="originalWidth" type="number" step="100" class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5" />
+          <!-- 自訂裁切尺寸輸入與末張補白勾選 -->
+          <div class="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5 text-xs">
+            <label class="flex cursor-pointer items-center gap-2 font-bold text-indigo-950">
+              <input v-model="useCustomDimensions" type="checkbox" class="h-4 w-4 rounded text-indigo-600" />
+              手動自訂裁切寬度 (px) × 高度 (px)
+            </label>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-slate-600">自訂裁切寬度 (px)</label>
+                <input
+                  v-model.number="customWidth"
+                  :disabled="!useCustomDimensions"
+                  type="number"
+                  min="100"
+                  step="50"
+                  class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono disabled:bg-slate-100"
+                />
+              </div>
+              <div>
+                <label class="text-slate-600">自訂裁切高度 (px)</label>
+                <input
+                  v-model.number="customHeight"
+                  :disabled="!useCustomDimensions"
+                  type="number"
+                  min="100"
+                  step="50"
+                  class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono disabled:bg-slate-100"
+                />
+              </div>
             </div>
-            <div>
-              <label class="font-medium text-slate-600">來源測試長圖高度 (px)</label>
-              <input v-model.number="originalHeight" type="number" step="500" class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5" />
-            </div>
+
+            <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 font-semibold text-amber-900">
+              <input v-model="padLastSlice" type="checkbox" class="h-4 w-4 rounded text-amber-600" />
+              ☑️ 末張不足高度自動補白（Padding）
+              <span class="font-normal text-amber-700">（未勾選則維持原裁切剩餘高度輸出）</span>
+            </label>
           </div>
 
-          <!-- 縮放與切片運算摘要 -->
-          <div class="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs text-indigo-950">
+          <!-- 運算摘要 -->
+          <div class="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs text-indigo-950">
             <div class="font-bold">⚡ Slice Mode 運算結果</div>
             <p class="mt-1 leading-relaxed">
               原圖 <strong>{{ plan.originalWidth }}×{{ plan.originalHeight }}</strong>
-              → 先等比例縮放（倍率 <strong>{{ plan.scaleRatio }}x</strong>）至
+              → 等比例縮放（<strong>{{ plan.scaleRatio }}x</strong>）至
               <strong>{{ plan.targetWidth }}×{{ plan.scaledTotalHeight }}</strong>
-              → 垂直連續切片為 <strong>{{ plan.totalSlices }} 張</strong>（每張 {{ plan.targetWidth }}×{{ plan.targetSliceHeight }} {{ currentSpec.format }}）
-              <span v-if="plan.lastSlicePaddingPx > 0" class="font-bold text-amber-700">
-                ｜末張自動底部補白 {{ plan.lastSlicePaddingPx }} px
+              → 連續切片 <strong>{{ plan.totalSlices }} 張</strong>
+              <span v-if="plan.hasRemainderHeight && padLastSlice" class="font-bold text-amber-700">
+                ｜末張已勾選補白 +{{ plan.lastSlicePaddingPx }}px（輸出 {{ plan.targetWidth }}×{{ plan.targetSliceHeight }}）
               </span>
-              <span v-else class="font-semibold text-emerald-700">｜完美整除無需補白</span>
+              <span v-else-if="plan.hasRemainderHeight" class="font-semibold text-indigo-700">
+                ｜末張未補白，維持剩餘高度 {{ plan.slices[plan.slices.length - 1]?.outputHeight }}px 輸出
+              </span>
+              <span v-else class="font-semibold text-emerald-700">｜完美整除</span>
             </p>
           </div>
 
           <!-- 切片明細列表 -->
-          <div class="max-h-48 overflow-y-auto rounded-xl border border-slate-200">
+          <div class="max-h-40 overflow-y-auto rounded-xl border border-slate-200">
             <table class="w-full text-left text-xs">
               <thead class="sticky top-0 bg-slate-100 text-slate-600">
                 <tr>
                   <th class="px-3 py-2">#</th>
                   <th class="px-3 py-2">輸出檔名</th>
-                  <th class="px-3 py-2">縮放後 Y 區間</th>
+                  <th class="px-3 py-2">輸出尺寸</th>
                   <th class="px-3 py-2">末張補白</th>
                 </tr>
               </thead>
@@ -123,10 +230,10 @@ function simulateZipDownload() {
                 <tr v-for="s in plan.slices" :key="s.index">
                   <td class="px-3 py-1.5 font-mono text-slate-500">{{ s.index }}</td>
                   <td class="px-3 py-1.5 font-mono font-medium text-slate-800">{{ s.fileName }}</td>
-                  <td class="px-3 py-1.5 text-slate-600">{{ s.scaledYStart }} ~ {{ s.scaledYEnd }} px</td>
+                  <td class="px-3 py-1.5 font-mono text-slate-600">{{ plan.targetWidth }}×{{ s.outputHeight }}</td>
                   <td class="px-3 py-1.5">
                     <span v-if="s.paddingBottom > 0" class="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">
-                      補白 {{ s.paddingBottom }}px
+                      +{{ s.paddingBottom }}px
                     </span>
                     <span v-else class="text-slate-400">0px</span>
                   </td>
@@ -154,25 +261,22 @@ function simulateZipDownload() {
             </button>
           </div>
 
-          <div v-if="showMailDraft" class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+          <div v-if="showMailDraft && currentSpec" class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
             <div><strong>收件人：</strong>{{ currentSpec.contactEmail }}</div>
             <div class="mt-1"><strong>主旨：</strong>{{ mailSubject }}</div>
-            <div class="mt-2 rounded border border-slate-200 bg-white p-2.5 text-slate-600">
-              窗口您好，附件為「{{ currentProduct.name }} ({{ currentProduct.sku }})」依貴司規格（{{ currentSpec.width }}×{{ currentSpec.height }} {{ currentSpec.format }}）裁切完成之 {{ plan.totalSlices }} 張長圖切片，煩請協助審核上架，謝謝！
-            </div>
           </div>
         </div>
 
-        <!-- 右側：2000×20000 測試長圖比例畫布與虛線切割預覽 -->
+        <!-- 右側：虛線切割預覽 -->
         <div class="flex flex-col items-center rounded-xl border border-slate-200 bg-slate-100 p-4 md:col-span-2">
           <div class="mb-2 text-xs font-bold text-slate-700">長圖連續切片虛線預覽</div>
-          <div class="max-h-[420px] w-44 overflow-y-auto rounded-lg border border-slate-300 bg-white shadow-inner">
+          <div class="max-h-[440px] w-44 overflow-y-auto rounded-lg border border-slate-300 bg-white shadow-inner">
             <div
               v-for="s in plan.slices"
               :key="s.index"
               class="relative flex flex-col justify-between border-b-2 border-dashed border-rose-500 p-2 text-[10px]"
               :style="{
-                height: '68px',
+                height: s.outputHeight < plan.targetSliceHeight ? '44px' : '68px',
                 background:
                   s.index % 2 === 0
                     ? 'linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%)'
@@ -182,11 +286,8 @@ function simulateZipDownload() {
               <div class="flex items-center justify-between font-bold text-indigo-900">
                 <span>切片 #{{ String(s.index).padStart(2, '0') }}</span>
                 <span class="rounded bg-white/80 px-1 text-[9px] text-rose-600">
-                  {{ plan.targetWidth }}×{{ plan.targetSliceHeight }}
+                  {{ plan.targetWidth }}×{{ s.outputHeight }}
                 </span>
-              </div>
-              <div class="text-[9px] text-slate-600">
-                原圖 Y: {{ s.sourceYStart }}-{{ s.sourceYEnd }}
               </div>
               <div
                 v-if="s.paddingBottom > 0"
