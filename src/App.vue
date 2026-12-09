@@ -14,25 +14,29 @@ const store = useBizBoardStore()
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+  <div
+    class="flex min-h-screen flex-col bg-slate-50 text-slate-900 transition-colors dark:bg-[#090D16] dark:text-slate-50 md:h-screen md:flex-row md:overflow-hidden"
+  >
     <!-- 防拍機密浮水印（僅 GM / PM / 採購啟用） -->
     <VaultWatermark />
 
-    <!-- 頂部職級切換器與深淺色主題開關 -->
-    <TopRoleBar />
+    <!-- 電腦版固定左側邊欄（貼齊畫面頂部與左側）；手機版固定底部導航 -->
+    <WorkspaceNav />
 
-    <!-- 主體區：電腦版左側固定導航 + 右側工作區；手機版底部固定導航 -->
-    <div class="mx-auto flex min-h-[calc(100vh-96px)] max-w-[1440px]">
-      <WorkspaceNav />
+    <!-- 右側主欄：上方為可收合角色切換與標題列，下方為獨立捲動的工作區 -->
+    <div class="flex min-w-0 flex-1 flex-col md:h-full md:overflow-hidden">
+      <TopRoleBar />
 
-      <main class="relative z-10 min-w-0 flex-1 px-3 py-5 pb-24 sm:px-5 md:py-6 md:pb-12">
-        <RadarWorkspace v-if="store.activeTab === 'radar'" />
-        <ProductsWorkspace v-else-if="store.activeTab === 'products'" />
-        <TasksWorkspace v-else-if="store.activeTab === 'tasks'" />
-        <CrmWorkspace v-else-if="store.activeTab === 'crm'" />
-        <AdminWorkspace
-          v-else-if="store.activeTab === 'admin' && store.currentPermission.canManageAdminRules"
-        />
+      <main class="relative z-10 min-w-0 flex-1 px-3 py-4 pb-24 sm:px-5 md:overflow-y-auto md:py-5 md:pb-10">
+        <div class="mx-auto max-w-[1360px]">
+          <RadarWorkspace v-if="store.activeTab === 'radar'" />
+          <ProductsWorkspace v-else-if="store.activeTab === 'products'" />
+          <TasksWorkspace v-else-if="store.activeTab === 'tasks'" />
+          <CrmWorkspace v-else-if="store.activeTab === 'crm'" />
+          <AdminWorkspace
+            v-else-if="store.activeTab === 'admin' && store.currentPermission.canManageAdminRules"
+          />
+        </div>
       </main>
     </div>
 
@@ -50,7 +54,7 @@ const store = useBizBoardStore()
     >
       <div
         v-if="store.toastMessage"
-        class="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white shadow-xl ring-1 ring-slate-700 md:bottom-6"
+        class="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white shadow-xl ring-1 ring-slate-600 md:bottom-6"
       >
         {{ store.toastMessage }}
       </div>

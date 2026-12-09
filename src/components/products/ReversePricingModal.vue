@@ -105,19 +105,23 @@ function submitCalculatedPrice(forceApprovalTask: boolean) {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-sm sm:items-center">
-    <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-      <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm sm:p-6">
+    <div class="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-600 dark:bg-[#1E293B]">
+      <div class="relative z-20 flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 py-4 dark:border-slate-600 dark:bg-slate-800">
         <div class="flex items-center gap-2">
-          <Calculator class="h-5 w-5 text-indigo-600" />
-          <h3 class="text-base font-bold text-slate-900">通路費用逆推計價試算器</h3>
+          <Calculator class="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+          <h3 class="text-base font-bold text-slate-900 dark:text-slate-50">通路費用逆推計價試算器</h3>
         </div>
-        <button type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100" @click="emit('close')">
+        <button
+          type="button"
+          class="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
+          @click="emit('close')"
+        >
           <X class="h-5 w-5" />
         </button>
       </div>
 
-      <div class="space-y-5 p-6">
+      <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label class="block text-xs font-semibold text-slate-600">合作通路（自動帶入扣點）</label>

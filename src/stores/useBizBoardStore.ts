@@ -61,6 +61,7 @@ const STORAGE_VAULT_KEY = 'bizboard_schema_finance_vault_v2'
 const STORAGE_ROLE_KEY = 'bizboard_active_role_v2'
 const STORAGE_DETAIL_FIELDS_KEY = 'bizboard_product_detail_fields_v1'
 const STORAGE_USER_TASK_STATES_KEY = 'bizboard_user_task_states_v1'
+const STORAGE_ROLE_BAR_COLLAPSED_KEY = 'bizboard_role_bar_collapsed_v1'
 
 export const DEFAULT_PRODUCT_DETAIL_FIELDS = [
   'manufacturerModel',
@@ -112,6 +113,7 @@ function formatNow(): string {
 
 export const useBizBoardStore = defineStore('bizboard', () => {
   const activeRole = ref<RoleId>(loadJson<RoleId>(STORAGE_ROLE_KEY, 'gm'))
+  const isRoleBarCollapsed = ref<boolean>(loadJson<boolean>(STORAGE_ROLE_BAR_COLLAPSED_KEY, false))
   const activeTab = ref<WorkspaceTab>('radar')
   const focusedTaskId = ref<string | null>(null)
   const toastMessage = ref<string | null>(null)
@@ -1271,8 +1273,22 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     showToast('🔄 已重置所有雙 Schema 模擬範例資料')
   }
 
+  function toggleRoleBarCollapsed() {
+    isRoleBarCollapsed.value = !isRoleBarCollapsed.value
+    try {
+      localStorage.setItem(
+        STORAGE_ROLE_BAR_COLLAPSED_KEY,
+        JSON.stringify(isRoleBarCollapsed.value)
+      )
+    } catch {
+      // 忽略瀏覽器隱私模式儲存限制
+    }
+  }
+
   return {
     activeRole,
+    isRoleBarCollapsed,
+    toggleRoleBarCollapsed,
     activeTab,
     focusedTaskId,
     toastMessage,

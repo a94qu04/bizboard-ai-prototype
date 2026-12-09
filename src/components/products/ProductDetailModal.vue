@@ -34,43 +34,47 @@ function isVisible(key: string): boolean {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-sm sm:items-center">
-    <div class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-      <!-- Header -->
-      <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="rounded bg-indigo-100 px-2 py-0.5 font-mono text-xs font-bold text-indigo-800">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm sm:p-6">
+    <div class="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-600 dark:bg-[#1E293B]">
+      <!-- 固定頂部標題列 -->
+      <div class="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-6 py-4 dark:border-slate-600 dark:bg-slate-800">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded bg-indigo-100 px-2 py-0.5 font-mono text-xs font-bold text-indigo-800 dark:bg-indigo-500/25 dark:text-indigo-200">
               {{ props.product.sku }}
             </span>
-            <h3 class="text-base font-bold text-slate-900">{{ props.product.name }}</h3>
+            <h3 class="truncate text-base font-bold text-slate-900 dark:text-slate-50">{{ props.product.name }}</h3>
           </div>
-          <p class="mt-0.5 text-xs text-slate-500">
+          <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-300">
             {{ props.product.category }} ｜ 最後更新：{{ props.product.updatedAt }}（{{ props.product.updatedBy }}）
           </p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2">
           <button
             type="button"
             class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition"
             :class="
               showFieldSettings
-                ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 dark:hover:bg-slate-600'
             "
             @click="showFieldSettings = !showFieldSettings"
           >
             <Settings2 class="h-3.5 w-3.5" />
-            ⚙️ 設定顯示欄位
+            設定顯示欄位
           </button>
-          <button type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100" @click="emit('close')">
+          <button
+            type="button"
+            class="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
+            @click="emit('close')"
+          >
             <X class="h-5 w-5" />
           </button>
         </div>
       </div>
 
-      <div class="space-y-5 p-6">
+      <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
         <!-- ⚙️ 設定顯示欄位勾選面板（持久化保存） -->
         <div
           v-if="showFieldSettings"

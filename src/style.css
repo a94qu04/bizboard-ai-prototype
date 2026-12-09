@@ -9,53 +9,58 @@
 
   .dark body,
   html.dark body {
-    background-color: #0f172a;
-    color: #f1f5f9;
+    background-color: #090d16;
+    color: #f8fafc;
   }
 }
 
-/* 全站深色模式通用表面與文字相容補強，確保所有子元件與表單清晰可讀 */
+/* 全站深色模式高對比色階重構：
+ * 底層背景 #090D16 ｜ 一般卡片與側邊欄 #131B2E (border #334155) ｜ 懸浮與內嵌面板 #1E293B (border #475569)
+ */
 html.dark .bg-white {
-  background-color: #1e293b;
+  background-color: #131b2e;
 }
 html.dark .bg-white\/95 {
-  background-color: rgba(15, 23, 42, 0.95);
+  background-color: rgba(19, 27, 46, 0.96);
 }
 html.dark .bg-slate-50 {
-  background-color: #0f172a;
+  background-color: #090d16;
 }
 html.dark .bg-slate-50\/80,
 html.dark .bg-slate-50\/50 {
-  background-color: rgba(30, 41, 59, 0.65);
+  background-color: #1e293b;
 }
 html.dark .bg-slate-100 {
-  background-color: #334155;
+  background-color: #1e293b;
 }
 html.dark .border-slate-100 {
-  border-color: #334155;
+  border-color: rgba(51, 65, 85, 0.8);
 }
 html.dark .border-slate-200 {
-  border-color: #334155;
+  border-color: rgba(51, 65, 85, 0.85);
 }
 html.dark .border-slate-300 {
   border-color: #475569;
 }
 html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
-  border-color: #334155;
+  border-color: rgba(51, 65, 85, 0.8);
 }
 html.dark .text-slate-900 {
   color: #f8fafc;
 }
 html.dark .text-slate-800 {
-  color: #e2e8f0;
+  color: #f1f5f9;
 }
 html.dark .text-slate-700 {
-  color: #cbd5e1;
+  color: #e2e8f0;
 }
 html.dark .text-slate-600 {
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 html.dark .text-slate-500 {
+  color: #cbd5e1;
+}
+html.dark .text-slate-400 {
   color: #94a3b8;
 }
 html.dark .bg-indigo-50\/70,
@@ -63,63 +68,68 @@ html.dark .bg-indigo-50\/50,
 html.dark .bg-indigo-50\/40,
 html.dark .bg-indigo-50\/30,
 html.dark .bg-indigo-50 {
-  background-color: rgba(49, 46, 129, 0.35);
+  background-color: rgba(49, 46, 129, 0.42);
 }
 html.dark .text-indigo-950,
 html.dark .text-indigo-900 {
-  color: #e0e7ff;
+  color: #eef2ff;
 }
 html.dark .text-indigo-800,
-html.dark .text-indigo-700 {
+html.dark .text-indigo-700,
+html.dark .text-indigo-600 {
   color: #a5b4fc;
 }
 html.dark .border-indigo-200,
 html.dark .border-indigo-100 {
-  border-color: rgba(99, 102, 241, 0.4);
+  border-color: rgba(99, 102, 241, 0.5);
 }
 html.dark .bg-rose-50\/70,
 html.dark .bg-rose-50\/40,
 html.dark .bg-rose-50 {
-  background-color: rgba(136, 19, 55, 0.32);
+  background-color: rgba(136, 19, 55, 0.38);
 }
 html.dark .text-rose-900,
-html.dark .text-rose-800 {
+html.dark .text-rose-800,
+html.dark .text-rose-700,
+html.dark .text-rose-600 {
   color: #fecdd3;
 }
 html.dark .border-rose-200,
 html.dark .border-rose-300 {
-  border-color: rgba(244, 63, 94, 0.45);
+  border-color: rgba(244, 63, 94, 0.55);
 }
 html.dark .bg-amber-50\/90,
 html.dark .bg-amber-50\/70,
 html.dark .bg-amber-50\/50,
 html.dark .bg-amber-50\/40,
 html.dark .bg-amber-50 {
-  background-color: rgba(120, 53, 15, 0.32);
+  background-color: rgba(120, 53, 15, 0.38);
 }
 html.dark .text-amber-950,
 html.dark .text-amber-900,
-html.dark .text-amber-800 {
+html.dark .text-amber-800,
+html.dark .text-amber-700 {
   color: #fde68a;
 }
 html.dark .border-amber-200,
 html.dark .border-amber-300 {
-  border-color: rgba(245, 158, 11, 0.45);
+  border-color: rgba(245, 158, 11, 0.55);
 }
 html.dark .bg-emerald-50\/70,
 html.dark .bg-emerald-50\/50,
 html.dark .bg-emerald-50\/40,
 html.dark .bg-emerald-50\/30,
 html.dark .bg-emerald-50 {
-  background-color: rgba(6, 78, 59, 0.32);
+  background-color: rgba(6, 78, 59, 0.38);
 }
 html.dark .text-emerald-900,
-html.dark .text-emerald-800 {
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
   color: #a7f3d0;
 }
 html.dark .border-emerald-200,
 html.dark .border-emerald-300 {
-  border-color: rgba(16, 185, 129, 0.45);
+  border-color: rgba(16, 185, 129, 0.55);
 }
 html.dark input,
 html.dark select,
@@ -127,6 +137,10 @@ html.dark textarea {
   background-color: #0f172a;
   color: #f8fafc;
   border-color: #475569;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #94a3b8;
 }
 
 /* 自訂捲軸樣式，讓試算表與抽屜更俐落 */

@@ -26,7 +26,7 @@ const messages = ref<ChatMessage[]>([
   {
     id: 'welcome',
     sender: 'ai',
-    text: '您好！我是 BizBoard AI 智慧助理。我會嚴格遵守您當前職級的 ACL-Before-AI 權限隔離，協助查詢庫存、執行通路逆推計價，或一句話草擬庫存鎖定確認卡。',
+    text: '您好！我是智能佈告 AI 智慧助理。我會嚴格遵守您當前職級的 ACL-Before-AI 權限隔離，協助查詢庫存、執行通路逆推計價，或一句話草擬庫存鎖定確認卡。',
   },
 ])
 
@@ -115,20 +115,20 @@ function simulateVoiceInput() {
     @click="isOpen = true"
   >
     <Bot class="h-5 w-5" />
-    <span>BizBoard AI 助理</span>
+    <span>智能佈告 AI 助理</span>
   </button>
 
   <!-- 懸浮抽屜對話框 -->
   <div
     v-else
-    class="fixed bottom-20 right-3 z-50 flex h-[min(560px,calc(100vh-7rem))] w-[380px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 md:bottom-5 md:right-5"
+    class="fixed bottom-20 right-3 z-50 flex h-[min(560px,calc(100vh-7rem))] w-[380px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-600 dark:bg-[#1E293B] md:bottom-5 md:right-5"
   >
     <!-- Header -->
     <div class="flex items-center justify-between bg-gradient-to-r from-slate-900 to-indigo-900 px-4 py-3 text-white">
       <div class="flex items-center gap-2">
         <Sparkles class="h-4 w-4 text-amber-300" />
         <div>
-          <div class="text-sm font-bold">BizBoard AI 智慧助理</div>
+          <div class="text-sm font-bold">智能佈告 AI 智慧助理</div>
           <div class="text-[10px] text-indigo-200">
             目前角色：{{ store.currentUser.roleLabel }} · ACL-Before-AI 啟用中
           </div>

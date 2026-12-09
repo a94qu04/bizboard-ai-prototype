@@ -61,20 +61,24 @@ async function handleShareCard() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-sm sm:items-center">
-    <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
-      <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
-        <div>
-          <h3 class="text-base font-bold text-slate-900">{{ product.name }}</h3>
-          <p class="font-mono text-xs text-slate-500">SKU: {{ product.sku }} ｜ EAN: {{ product.ean }}</p>
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm sm:p-6">
+    <div class="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-600 dark:bg-[#1E293B]">
+      <div class="relative z-20 flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 py-4 dark:border-slate-600 dark:bg-slate-800">
+        <div class="min-w-0">
+          <h3 class="truncate text-base font-bold text-slate-900 dark:text-slate-50">{{ product.name }}</h3>
+          <p class="font-mono text-xs text-slate-500 dark:text-slate-300">SKU: {{ product.sku }} ｜ EAN: {{ product.ean }}</p>
         </div>
-        <button type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100" @click="emit('close')">
+        <button
+          type="button"
+          class="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
+          @click="emit('close')"
+        >
           <X class="h-5 w-5" />
         </button>
       </div>
 
       <!-- 模式切換 -->
-      <div class="flex gap-2 border-b border-slate-100 bg-slate-50 px-6 py-2.5 text-xs font-semibold">
+      <div class="flex shrink-0 flex-wrap gap-2 border-b border-slate-200 bg-slate-50 px-6 py-2.5 text-xs font-semibold dark:border-slate-700 dark:bg-[#131B2E]">
         <button
           type="button"
           class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5"
@@ -104,12 +108,12 @@ async function handleShareCard() {
         </button>
       </div>
 
-      <div class="p-6">
+      <div class="min-h-0 flex-1 overflow-y-auto p-6">
         <!-- 1. 手機端報價圖卡 -->
         <div v-if="mode === 'card'" class="flex flex-col items-center">
           <div class="w-80 overflow-hidden rounded-3xl border-4 border-slate-900 bg-gradient-to-b from-indigo-600 via-indigo-700 to-slate-900 p-5 text-white shadow-xl">
             <div class="flex items-center justify-between text-[11px] text-indigo-200">
-              <span>BizBoard 官方報價卡</span>
+              <span>智能佈告 官方報價卡</span>
               <span>有效期限 7 天</span>
             </div>
             <div class="mt-4 rounded-2xl bg-white/10 p-4 backdrop-blur">

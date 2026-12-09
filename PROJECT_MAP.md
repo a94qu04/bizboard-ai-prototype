@@ -1,13 +1,16 @@
-# BizBoard AI — PROJECT_MAP（外部記憶地圖）
+# 智能佈告（BizBoard AI）— PROJECT_MAP（外部記憶地圖）
 
 最後更新：2026-12-09
 
 ## 1. 專案總覽
-- **技術棧**：Vue 3 + TypeScript + Vite 6 + Tailwind CSS 3（支援 `darkMode: 'class'` 深淺色主題）+ Pinia + Vitest + Lucide Icons
+- **系統名稱**：**智能佈告**（全站品牌標題、左側邊欄 Logo、瀏覽器 `<title>` 與 AI 助理皆已統一）
+- **技術棧**：Vue 3 + TypeScript + Vite 6 + Tailwind CSS 3（支援 `darkMode: 'class'` 高對比深淺色主題：底層 `#090D16`、卡片/側欄 `#131B2E`、懸浮/內嵌 `#1E293B`）+ Pinia + Vitest + Lucide Icons
+- **版面架構**：電腦 / 大螢幕（`>= 768px`）採 `md:h-screen md:overflow-hidden md:flex` 固定視口架構，左側導航欄（`h-full shrink-0`）貼齊畫面頂部與左側不隨捲動跑位，僅右側工作區獨立捲動；手機版採底部固定導航。
 - **開發總綱**：[GEMINI.md](./GEMINI.md)
 - **雙 Schema 模擬**：使用 LocalStorage 分鍵模擬 `public`（`bizboard_schema_public_v2`）與 `finance_vault`（`bizboard_schema_finance_vault_v2`），並嚴格實作 `ACL-Before-UI` 與 `ACL-Before-AI`。
 - **個人化狀態儲存**：
   - 深淺色主題偏好：`theme_pref_${userId}`（切換角色自動載入該角色記憶）
+  - 角色切換列收合狀態：`bizboard_role_bar_collapsed_v1`
   - 個人任務封存/刪除狀態：`bizboard_user_task_states_v1`（依 `userId` 獨立紀錄）
 
 ## 2. 目錄與核心檔案對照表
@@ -29,20 +32,21 @@
 - `src/core/excelDiffEngine.ts`：`diffPastedPriceTable`（🆕新增 / ✏️修改 / ⚪無異動 / ⚠️違規攔截）。
 - `src/core/formulaEngine.ts`：`shouldShowCustomField`、`evaluateSafeFormula`。
 - `src/core/aiAssistantEngine.ts`：`processAiQuery`、`getRoleQuickPrompts`。
-- `src/core/__tests__/*.test.ts`：對應 8 份 Vitest 單元測試檔案（共 25 項測試）。
+- `src/core/radarEngine.ts`：`sortRadarAlertsByPriority`（紅燈 ➔ 黃燈 ➔ 綠燈穩定排序）、`summarizeRadarAlerts`、`getRadarLevelLabel`。
+- `src/core/__tests__/*.test.ts`：對應 9 份 Vitest 單元測試檔案（共 28 項測試）。
 
 ### `src/adapters/`（外部轉接器）
 - `src/adapters/messagingAdapter.ts`：預留 Telegram / LINE / Teams 接口與 Web Share API 報價圖卡分享。
 
 ### `src/stores/`（全域狀態管理）
-- `src/stores/useBizBoardStore.ts`：Pinia Store，整合雙 Schema LocalStorage 持久化、9 角色切換、個人化深淺色主題記憶（`toggleTheme` / `currentTheme`）、依角色管轄權限過濾通路（`accessibleCustomers` / `hasAllChannelsAccess`）、依使用者獨立紀錄任務封存與刪除（`userTaskStates` / `isTaskArchived` / `isTaskDeleted`）、`addCustomerChannel`、`addCustomerMeetingRecord`、商品詳細欄位持久化、首頁跳轉定位 `navigateToTask`、動態欄位 CRUD 與稽核日誌。
+- `src/stores/useBizBoardStore.ts`：Pinia Store，整合雙 Schema LocalStorage 持久化、9 角色切換、角色切換列收合狀態記憶（`isRoleBarCollapsed` / `toggleRoleBarCollapsed`）、個人化深淺色主題記憶（`toggleTheme` / `currentTheme`）、依角色管轄權限過濾通路（`accessibleCustomers` / `hasAllChannelsAccess`）、依使用者獨立紀錄任務封存與刪除（`userTaskStates` / `isTaskArchived` / `isTaskDeleted`）、`addCustomerChannel`、`addCustomerMeetingRecord`、商品詳細欄位持久化、首頁跳轉定位 `navigateToTask`、動態欄位 CRUD 與稽核日誌。
 
 ### `src/components/`（模組化 UI 元件，單檔皆 < 400 行）
-- `src/components/layout/TopRoleBar.vue`：頂部 9 角色即時切換器、資安隔離狀態條與個人化 **`[☀️ 淺色 / 🌙 深色]`** 主題切換鈕。
-- `src/components/layout/WorkspaceNav.vue`：二字精簡主導航（`雷達`/`中台`/`任務`/`客戶`/`規則`），大螢幕 `>= 768px` 固定左側邊欄、手機 `< 768px` 固定底部導航列。
+- `src/components/layout/TopRoleBar.vue`：頂部 9 角色即時切換器（支援「收合切換列 / 切換角色」收合為極簡單行徽章並同步 `LocalStorage`）、資安隔離狀態條、個人化深淺色主題切換鈕與「智能佈告」標題列。
+- `src/components/layout/WorkspaceNav.vue`：二字精簡主導航（`雷達`/`中台`/`任務`/`客戶`/`規則`），大螢幕 `>= 768px` 固定左側邊欄（頂部含「智能佈告」Logo，`h-full shrink-0` 不隨右側內容捲動）、手機 `< 768px` 固定底部導航列。
 - `src/components/layout/VaultWatermark.vue`：特權角色（GM / PM / 採購）防拍浮水印。
-- `src/components/common/AddChannelModal.vue`：全站共用「＋ 新增合作通路 / 客戶」彈窗（已修復頂部防裁切與滑動，一般業務新增時自動綁定自己為負責業務）。
-- `src/components/radar/RadarWorkspace.vue`：【雷達】頂部單排緊湊燈號膠囊列（`🔴 紅燈`｜`🟡 黃燈`｜`🟢 綠燈`｜`📊 業務報表`｜`🎯 檔期專案`｜`🚀 新品上市`）、檔期活動專案、新品上市資訊、🚦紅綠燈雷達與公司公告。
+- `src/components/common/AddChannelModal.vue`：全站共用「＋ 新增合作通路 / 客戶」彈窗（統一 `max-h-[88vh] flex flex-col overflow-hidden` 搭配 `shrink-0 z-20` 固定置頂標題列與 `✕` 關閉鈕）。
+- `src/components/radar/RadarWorkspace.vue`：【雷達】版面收斂設計：預設僅展開「公司置頂公告」，「待辦雷達」、「檔期活動專案」、「新品」預設皆收合；每個標題前僅保留單一代表性 Icon；紅/黃/綠燈整併於單一「待辦雷達」卡片並於標題列右側顯示「待處理 X 件」（展開後依紅燈 ➔ 黃燈 ➔ 綠燈排序）；「新品」僅顯示標準牌價（移除各通路專屬價格）。
 - `src/components/products/ProductsWorkspace.vue`：【中台】「客戶 / 通路：」下拉選單預設 `-------`（未選擇通路時不顯示通路價格欄）並嚴格依使用者管轄權限過濾通路清單。
 - `src/components/products/ProductDetailModal.vue`：商品主檔/規格完整彈窗與「⚙️ 設定顯示欄位」持久化勾選面板（已修復頂部防裁切與滑動）。
 - `src/components/products/ReversePricingModal.vue`：通路費用逆推計價試算器（依權限過濾通路、已修復頂部防裁切與滑動）。
