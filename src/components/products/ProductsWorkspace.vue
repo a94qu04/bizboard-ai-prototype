@@ -385,24 +385,24 @@ function typeLabel(type: ProductResolvedView['type']): string {
           <tr
             v-for="p in filteredProducts"
             :key="p.id"
-            class="h-[92px] transition hover:bg-slate-50/80 md:h-auto"
+            class="h-[76px] transition hover:bg-slate-50/80 md:h-auto"
             :class="p.isPriceFrozen ? 'bg-sky-50/50' : ''"
           >
-            <!-- 商品主檔（手機 < 768px：跟隨手指線性漸進縮窄至最低 10%，文字自動縮小換行並嚴格鎖定列高不變） -->
+            <!-- 商品主檔（手機 < 768px：跟隨手指線性漸進縮窄至最低 10%，解除行數限制依固定列高自然換行溢出截斷） -->
             <td
-              class="sticky left-0 z-10 overflow-hidden align-middle md:static md:w-auto md:min-w-0 md:max-w-none md:border-r-0 md:px-4 md:py-3.5 md:shadow-none"
+              class="sticky left-0 z-10 h-[76px] max-h-[76px] overflow-hidden align-middle md:static md:h-auto md:max-h-none md:w-auto md:min-w-0 md:max-w-none md:border-r-0 md:px-4 md:py-3.5 md:shadow-none"
               :style="stickyNameColStyle"
               :class="[
                 p.isPriceFrozen ? 'bg-sky-50 dark:bg-sky-950' : 'bg-white',
                 tableScrollLeft > 0
                   ? 'border-r border-slate-200 shadow-[2px_0_6px_-3px_rgba(15,23,42,0.18)]'
                   : '',
-                isMobileNameNarrow ? 'px-1 py-1.5' : 'px-3 py-2',
+                isMobileNameNarrow ? 'px-1 py-1' : 'px-3 py-1.5',
               ]"
             >
               <button
                 type="button"
-                class="group block max-h-[76px] w-full overflow-hidden text-left md:max-h-none md:overflow-visible"
+                class="group flex h-[64px] max-h-[64px] w-full flex-col justify-center overflow-hidden text-left md:block md:h-auto md:max-h-none md:overflow-visible"
                 :title="p.name"
                 @click="detailModalProduct = p"
               >
@@ -424,14 +424,14 @@ function typeLabel(type: ProductResolvedView['type']): string {
                   </span>
                 </div>
                 <div
-                  class="flex items-center gap-1 font-bold text-slate-900 group-hover:text-indigo-600 md:mt-1"
+                  class="flex max-h-full items-center gap-1 overflow-hidden font-bold text-slate-900 group-hover:text-indigo-600 md:mt-1 md:max-h-none md:overflow-visible"
                   :class="isMobileNameNarrow ? 'mt-0' : 'mt-1'"
                 >
                   <span
                     :class="
                       isMobileNameNarrow
-                        ? 'line-clamp-2 max-h-[2.6em] overflow-hidden break-words [overflow-wrap:anywhere] text-[10px] leading-tight md:line-clamp-none md:max-h-none md:overflow-visible md:text-xs md:leading-normal'
-                        : 'line-clamp-2 text-xs leading-snug md:line-clamp-none'
+                        ? 'block max-h-full w-full overflow-hidden break-words [overflow-wrap:anywhere] text-[10px] leading-tight md:max-h-none md:overflow-visible md:text-xs md:leading-normal'
+                        : 'block max-h-full w-full overflow-hidden break-words text-xs leading-snug md:max-h-none md:overflow-visible'
                     "
                   >
                     {{ p.name }}
