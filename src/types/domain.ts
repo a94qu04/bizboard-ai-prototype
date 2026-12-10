@@ -31,6 +31,7 @@ export interface RolePermission {
   canFreezePrice: boolean
   canReserveStock: boolean
   canUpdateCrmProgress: boolean
+  canManageAnnouncements: boolean
   description: string
 }
 
@@ -155,13 +156,22 @@ export type UserTaskStateMap = Record<string, UserTaskState>
 
 export type WorkspaceTab = 'radar' | 'products' | 'tasks' | 'crm' | 'admin'
 
+export type AnnouncementLevel = 'urgent' | 'warning' | 'info'
+
+export type AnnouncementTargetTab = 'products' | 'tasks' | 'crm'
+
 export interface Announcement {
   id: string
   title: string
   content: string
+  level: AnnouncementLevel
   pinned: boolean
   author: string
   publishedAt: string
+  updatedAt: string
+  expiresAt?: string
+  targetTab?: AnnouncementTargetTab
+  readByUserIds?: string[]
   tag: string
 }
 

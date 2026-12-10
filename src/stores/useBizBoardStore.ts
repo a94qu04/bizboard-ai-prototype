@@ -16,11 +16,18 @@ import {
 } from '@/config/seedData'
 import {
   canAccessVault,
+  canManageAnnouncements as checkCanManageAnnouncements,
   canViewAllChannels,
   filterAccessibleCustomers,
   filterProductVaultRecord,
   filterVisibleFieldSchemas,
 } from '@/core/aclFilter'
+import {
+  getAnnouncementLevelLabel,
+  getVisibleSortedAnnouncements,
+  isAnnouncementReadByUser,
+  normalizeAnnouncement,
+} from '@/core/announcementEngine'
 import {
   getUserThemeStorageKey,
   isTaskArchivedForUser,
@@ -37,6 +44,8 @@ import { evaluateSafeFormula, shouldShowCustomField } from '@/core/formulaEngine
 import { calculateMarginPercent } from '@/core/pricingEngine'
 import type {
   Announcement,
+  AnnouncementLevel,
+  AnnouncementTargetTab,
   AuditLogEntry,
   ChannelImageSpec,
   CustomerAccount,
@@ -162,7 +171,9 @@ export const useBizBoardStore = defineStore('bizboard', () => {
   const warehouses = ref<WarehouseInventory[]>(initialPublic.warehouses)
   const reservations = ref<StockReservation[]>(initialPublic.reservations)
   const customFieldSchemas = ref<CustomFieldSchema[]>(initialPublic.customFields)
-  const announcements = ref<Announcement[]>(initialPublic.announcements)
+  const announcements = ref<Announcement[]>(
+    (initialPublic.announcements ?? []).map((a) => normalizeAnnouncement(a))
+  )
   const promoCampaigns = ref<PromoCampaign[]>(initialPublic.promoCampaigns)
   const newProductLaunches = ref<NewProductLaunch[]>(initialPublic.newProductLaunches)
   const tasks = ref<TaskItem[]>(initialPublic.tasks)
@@ -244,6 +255,12 @@ export const useBizBoardStore = defineStore('bizboard', () => {
   const currentPermission = computed(() => ROLE_PERMISSIONS[activeRole.value])
   const hasVaultAccess = computed(() => canAccessVault(activeRole.value))
   const hasAllChannelsAccess = computed(() => canViewAllChannels(activeRole.value))
+  const canManageAnnouncements = computed(() =>
+    checkCanManageAnnouncements(activeRole.value)
+  )
+  const visibleAnnouncements = computed(() =>
+    getVisibleSortedAnnouncements(announcements.value)
+  )
 
   /**
    * 依當前登入角色管轄權限過濾後的合作通路 / 客戶清單
@@ -1273,6 +1290,151 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     showToast('🔄 已重置所有雙 Schema 模擬範例資料')
   }
 
+  function addAnnouncement(payload: {
+    title: string
+    level: AnnouncementLevel
+    pinned: boolean
+    expiresAt?: string
+    content: string
+    targetTab?: AnnouncementTargetTab
+  }): { ok: boolean; message?: string; item?: Announcement } {
+    if (!canManageAnnouncements.value) {
+      showToast('🛡️ 權限不足：僅總經理、業務經理與產品經理可發布公司公告')
+      return { ok: false, message: '權限不足' }
+    }
+    const cleanTitle = payload.title.trim()
+    if (!cleanTitle) {
+      return { ok: false, message: '請輸入佈告標題' }
+    }
+    const nowStr = formatNow()
+    const newAnn: Announcement = {
+      id: `ann-${Date.now()}`,
+      title: cleanTitle,
+      content: payload.content.trim(),
+      level: payload.level,
+      pinned: Boolean(payload.pinned),
+      author: `${currentUser.value.name} · ${currentUser.value.roleLabel}`,
+      publishedAt: nowStr,
+      updatedAt: nowStr,
+      expiresAt: payload.expiresAt?.trim() || undefined,
+      targetTab: payload.targetTab || undefined,
+      readByUserIds: [currentUser.value.id],
+      tag: getAnnouncementLevelLabel(payload.level),
+    }
+    announcements.value.unshift(newAnn)
+    appendAuditLog(
+      '發布公司公告',
+      newAnn.id,
+      `${newAnn.tag} ${newAnn.title}${newAnn.pinned ? '（已置頂）' : ''}`,
+      'info'
+    )
+    showToast(`📢 已發布公告「${newAnn.title}」`)
+    return { ok: true, item: newAnn }
+  }
+
+  function updateAnnouncement(
+    id: string,
+    payload: {
+      title: string
+      level: AnnouncementLevel
+      pinned: boolean
+      expiresAt?: string
+      content: string
+      targetTab?: AnnouncementTargetTab
+    }
+  ): { ok: boolean; message?: string } {
+    if (!canManageAnnouncements.value) {
+      showToast('🛡️ 權限不足：僅總經理、業務經理與產品經理可編輯公司公告')
+      return { ok: false, message: '權限不足' }
+    }
+    const cleanTitle = payload.title.trim()
+    if (!cleanTitle) {
+      return { ok: false, message: '請輸入佈告標題' }
+    }
+    const target = announcements.value.find((a) => a.id === id)
+    if (!target) {
+      return { ok: false, message: '找不到該則公告' }
+    }
+    target.title = cleanTitle
+    target.level = payload.level
+    target.tag = getAnnouncementLevelLabel(payload.level)
+    target.pinned = Boolean(payload.pinned)
+    target.expiresAt = payload.expiresAt?.trim() || undefined
+    target.content = payload.content.trim()
+    target.targetTab = payload.targetTab || undefined
+    target.updatedAt = formatNow()
+    target.author = `${currentUser.value.name} · ${currentUser.value.roleLabel}`
+
+    appendAuditLog(
+      '編輯公司公告',
+      target.id,
+      `更新公告「${target.title}」（${target.tag}）`,
+      'info'
+    )
+    showToast(`✏️ 已更新公告「${target.title}」`)
+    return { ok: true }
+  }
+
+  function toggleAnnouncementPin(id: string) {
+    if (!canManageAnnouncements.value) {
+      showToast('🛡️ 權限不足：僅總經理、業務經理與產品經理可置頂或取消置頂公告')
+      return
+    }
+    const target = announcements.value.find((a) => a.id === id)
+    if (!target) return
+    target.pinned = !target.pinned
+    target.updatedAt = formatNow()
+    target.author = `${currentUser.value.name} · ${currentUser.value.roleLabel}`
+    appendAuditLog(
+      target.pinned ? '置頂公司公告' : '取消置頂公司公告',
+      target.id,
+      `${target.title}`,
+      'info'
+    )
+    showToast(
+      target.pinned
+        ? `📌 已將「${target.title}」設為置頂公告`
+        : `📍 已取消「${target.title}」置頂狀態`
+    )
+  }
+
+  function deleteAnnouncement(id: string) {
+    if (!canManageAnnouncements.value) {
+      showToast('🛡️ 權限不足：僅總經理、業務經理與產品經理可刪除公司公告')
+      return
+    }
+    const target = announcements.value.find((a) => a.id === id)
+    if (!target) return
+    announcements.value = announcements.value.filter((a) => a.id !== id)
+    appendAuditLog(
+      '刪除公司公告',
+      target.id,
+      `已刪除公告「${target.title}」`,
+      'warning'
+    )
+    showToast(`🗑️ 已刪除公告「${target.title}」`)
+  }
+
+  function toggleAnnouncementRead(id: string) {
+    const target = announcements.value.find((a) => a.id === id)
+    if (!target) return
+    if (!Array.isArray(target.readByUserIds)) {
+      target.readByUserIds = []
+    }
+    const uid = currentUser.value.id
+    if (target.readByUserIds.includes(uid)) {
+      target.readByUserIds = target.readByUserIds.filter((u) => u !== uid)
+      showToast('已標記為未讀')
+    } else {
+      target.readByUserIds = [...target.readByUserIds, uid]
+      showToast('✅ 已標記公告為已讀')
+    }
+  }
+
+  function isAnnouncementRead(ann: Announcement): boolean {
+    return isAnnouncementReadByUser(ann, currentUser.value.id)
+  }
+
   function toggleRoleBarCollapsed() {
     isRoleBarCollapsed.value = !isRoleBarCollapsed.value
     try {
@@ -1297,6 +1459,7 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     currentPermission,
     hasVaultAccess,
     hasAllChannelsAccess,
+    canManageAnnouncements,
     accessibleCustomers,
     userTaskStates,
     productDetailVisibleFields,
@@ -1308,6 +1471,7 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     resolvedProducts,
     dynamicChannelImageSpecs,
     announcements,
+    visibleAnnouncements,
     promoCampaigns,
     newProductLaunches,
     tasks,
@@ -1344,6 +1508,12 @@ export const useBizBoardStore = defineStore('bizboard', () => {
     deleteCustomFieldSchema,
     executeHandover,
     addCompetitorAlert,
+    addAnnouncement,
+    updateAnnouncement,
+    toggleAnnouncementPin,
+    deleteAnnouncement,
+    toggleAnnouncementRead,
+    isAnnouncementRead,
     resetDemoData,
   }
 })

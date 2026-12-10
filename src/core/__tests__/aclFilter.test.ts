@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   canAccessVault,
+  canManageAnnouncements,
   canReadCustomField,
   canViewAllChannels,
   filterAccessibleCustomers,
@@ -132,5 +133,18 @@ describe('aclFilter 雙 Schema 權限隔離引擎', () => {
       'u-sales-2'
     )
     expect(meilingList.map((c) => c.id)).toEqual(['c2'])
+  })
+
+  it('公司置頂公告管理權限：僅 GM、業務經理與 PM 可新增/編輯/刪除/置頂', () => {
+    expect(canManageAnnouncements('gm')).toBe(true)
+    expect(canManageAnnouncements('sales_manager')).toBe(true)
+    expect(canManageAnnouncements('pm')).toBe(true)
+
+    expect(canManageAnnouncements('purchasing')).toBe(false)
+    expect(canManageAnnouncements('senior_sales')).toBe(false)
+    expect(canManageAnnouncements('sales_specialist')).toBe(false)
+    expect(canManageAnnouncements('channel_sales')).toBe(false)
+    expect(canManageAnnouncements('sales_assistant')).toBe(false)
+    expect(canManageAnnouncements('intern')).toBe(false)
   })
 })

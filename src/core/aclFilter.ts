@@ -43,6 +43,14 @@ export function canAccessVault(role: RoleId): boolean {
 }
 
 /**
+ * 判斷指定角色是否具備管理「公司置頂公告」（新增/編輯/刪除/置頂）之權限
+ * 僅總經理（GM）、業務經理（Sales Manager）與產品經理（PM）可管理公告
+ */
+export function canManageAnnouncements(role: RoleId): boolean {
+  return ROLE_PERMISSIONS[role]?.canManageAnnouncements === true
+}
+
+/**
  * 判斷指定使用者與角色是否可讀取單一自定義欄位
  */
 export function canReadCustomField(

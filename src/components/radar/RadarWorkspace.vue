@@ -6,9 +6,9 @@ import {
   CalendarRange,
   ChevronDown,
   ChevronUp,
-  Megaphone,
   Rocket,
 } from 'lucide-vue-next'
+import AnnouncementSection from '@/components/radar/AnnouncementSection.vue'
 import {
   getRadarLevelLabel,
   sortRadarAlertsByPriority,
@@ -19,8 +19,7 @@ import type { RadarAlert } from '@/types/domain'
 
 const store = useBizBoardStore()
 
-// 預設僅展開「公司置頂公告」，其餘區塊預設皆為收合狀態
-const isAnnouncementOpen = ref(true)
+// 預設僅展開「公司置頂公告」（於 AnnouncementSection 內管理），其餘區塊預設皆為收合狀態
 const isRadarOpen = ref(false)
 const isPromoOpen = ref(false)
 const isNewProductOpen = ref(false)
@@ -49,57 +48,8 @@ function getLaunchProduct(productId: string) {
 
 <template>
   <div class="space-y-4">
-    <!-- 1. 公司置頂公告（預設展開） -->
-    <section
-      class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/80 dark:bg-[#131B2E]"
-    >
-      <button
-        type="button"
-        class="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-slate-50/80 dark:hover:bg-[#1E293B]"
-        @click="isAnnouncementOpen = !isAnnouncementOpen"
-      >
-        <div class="flex items-center gap-2.5">
-          <Megaphone class="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <h2 class="text-base font-bold text-slate-900 dark:text-slate-50">公司置頂公告</h2>
-        </div>
-
-        <div class="flex items-center gap-2.5">
-          <span
-            class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-200"
-          >
-            {{ store.announcements.length }} 則公告
-          </span>
-          <ChevronUp
-            v-if="isAnnouncementOpen"
-            class="h-4 w-4 text-slate-500 dark:text-slate-300"
-          />
-          <ChevronDown v-else class="h-4 w-4 text-slate-500 dark:text-slate-300" />
-        </div>
-      </button>
-
-      <div
-        v-if="isAnnouncementOpen"
-        class="space-y-3 border-t border-slate-100 p-5 dark:border-slate-700/80"
-      >
-        <article
-          v-for="ann in store.announcements"
-          :key="ann.id"
-          class="rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-600 dark:bg-[#1E293B]"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span
-              class="rounded bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-800 dark:bg-indigo-500/25 dark:text-indigo-200"
-            >
-              {{ ann.tag }}
-            </span>
-            <span class="text-[11px] text-slate-500 dark:text-slate-300">{{ ann.publishedAt }}</span>
-          </div>
-          <h3 class="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{{ ann.title }}</h3>
-          <p class="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{{ ann.content }}</p>
-          <div class="mt-2 text-[11px] text-slate-500 dark:text-slate-300">發布人：{{ ann.author }}</div>
-        </article>
-      </div>
-    </section>
+    <!-- 1. 公司置頂公告（預設展開；支援 ACL 管理 CRUD 與標記已讀） -->
+    <AnnouncementSection />
 
     <!-- 2. 待辦雷達（預設收合；整合紅/黃/綠燈並顯示待處理總件數） -->
     <section

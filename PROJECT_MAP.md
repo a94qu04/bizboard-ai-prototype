@@ -24,7 +24,8 @@
 - `src/config/seedData.ts`：開箱即用預設資料（5 項商品含完整主檔規格與近效期批號、3 位業務各自綁定負責客戶與鎖定庫存、檔期活動專案、新品上市資訊、任務簽核、4 大合作通路 CRM、稽核日誌）。
 
 ### `src/core/`（純 TypeScript 商業邏輯與計算引擎 — 零 UI 依賴）
-- `src/core/aclFilter.ts`：`canAccessVault`、`canReadCustomField`、`filterVisibleFieldSchemas`、`filterProductVaultRecord`、`canViewAllChannels`、`filterAccessibleCustomers`（依職級管轄權限過濾通路清單）。
+- `src/core/aclFilter.ts`：`canAccessVault`、`canManageAnnouncements`（僅 GM / 業務經理 / PM 可管理公司置頂公告）、`canReadCustomField`、`filterVisibleFieldSchemas`、`filterProductVaultRecord`、`canViewAllChannels`、`filterAccessibleCustomers`（依職級管轄權限過濾通路清單）。
+- `src/core/announcementEngine.ts`：`ANNOUNCEMENT_LEVELS`、`ANNOUNCEMENT_TARGET_TABS`、`normalizeAnnouncement`、`isAnnouncementExpired`、`getVisibleSortedAnnouncements`（過濾過期下架公告並依置頂優先＋最後更新時間排序）、`isAnnouncementReadByUser`。
 - `src/core/userTaskStateEngine.ts`：`isTaskArchivedForUser`、`isTaskDeletedForUser`、`toggleUserArchiveTask`、`softDeleteUserTask`、`restoreUserTaskState`、`getUserThemeStorageKey`。
 - `src/core/pricingEngine.ts`：`calculateReversePricing`（逆推計價與紅線攔截）、`calculateNetRevenueFromPrice`（主管簽核即時實收與毛利率試算）、`calculateMarginPercent`。
 - `src/core/bomInventoryEngine.ts`：`calculateProductStockSummary`、`calculateBomAvailability`。
@@ -33,20 +34,22 @@
 - `src/core/formulaEngine.ts`：`shouldShowCustomField`、`evaluateSafeFormula`。
 - `src/core/aiAssistantEngine.ts`：`processAiQuery`、`getRoleQuickPrompts`。
 - `src/core/radarEngine.ts`：`sortRadarAlertsByPriority`（紅燈 ➔ 黃燈 ➔ 綠燈穩定排序）、`summarizeRadarAlerts`、`getRadarLevelLabel`。
-- `src/core/__tests__/*.test.ts`：對應 9 份 Vitest 單元測試檔案（共 28 項測試）。
+- `src/core/__tests__/*.test.ts`：對應 10 份 Vitest 單元測試檔案（含 `announcementEngine.test.ts` 與 `aclFilter.test.ts` 公告管理權限測試）。
 
 ### `src/adapters/`（外部轉接器）
 - `src/adapters/messagingAdapter.ts`：預留 Telegram / LINE / Teams 接口與 Web Share API 報價圖卡分享。
 
 ### `src/stores/`（全域狀態管理）
-- `src/stores/useBizBoardStore.ts`：Pinia Store，整合雙 Schema LocalStorage 持久化、9 角色切換、角色切換列收合狀態記憶（`isRoleBarCollapsed` / `toggleRoleBarCollapsed`）、個人化深淺色主題記憶（`toggleTheme` / `currentTheme`）、依角色管轄權限過濾通路（`accessibleCustomers` / `hasAllChannelsAccess`）、依使用者獨立紀錄任務封存與刪除（`userTaskStates` / `isTaskArchived` / `isTaskDeleted`）、`addCustomerChannel`、`addCustomerMeetingRecord`、商品詳細欄位持久化、首頁跳轉定位 `navigateToTask`、動態欄位 CRUD 與稽核日誌。
+- `src/stores/useBizBoardStore.ts`：Pinia Store，整合雙 Schema LocalStorage 持久化、9 角色切換、角色切換列收合狀態記憶（`isRoleBarCollapsed` / `toggleRoleBarCollapsed`）、個人化深淺色主題記憶（`toggleTheme` / `currentTheme`）、公司置頂公告完整 CRUD（`canManageAnnouncements`、`visibleAnnouncements`、`addAnnouncement`、`updateAnnouncement`、`toggleAnnouncementPin`、`deleteAnnouncement`、`toggleAnnouncementRead`、`isAnnouncementRead`）、依角色管轄權限過濾通路（`accessibleCustomers` / `hasAllChannelsAccess`）、依使用者獨立紀錄任務封存與刪除（`userTaskStates` / `isTaskArchived` / `isTaskDeleted`）、`addCustomerChannel`、`addCustomerMeetingRecord`、商品詳細欄位持久化、首頁跳轉定位 `navigateToTask`、動態欄位 CRUD 與稽核日誌。
 
 ### `src/components/`（模組化 UI 元件，單檔皆 < 400 行）
 - `src/components/layout/TopRoleBar.vue`：頂部 9 角色即時切換器（支援「收合切換列 / 切換角色」收合為極簡單行徽章並同步 `LocalStorage`）、資安隔離狀態條、個人化深淺色主題切換鈕與「智能佈告」標題列。
 - `src/components/layout/WorkspaceNav.vue`：二字精簡主導航（`雷達`/`中台`/`任務`/`客戶`/`規則`），大螢幕 `>= 768px` 固定左側邊欄（頂部含「智能佈告」Logo，`h-full shrink-0` 不隨右側內容捲動）、手機 `< 768px` 固定底部導航列。
 - `src/components/layout/VaultWatermark.vue`：特權角色（GM / PM / 採購）防拍浮水印。
 - `src/components/common/AddChannelModal.vue`：全站共用「＋ 新增合作通路 / 客戶」彈窗（統一 `max-h-[88vh] flex flex-col overflow-hidden` 搭配 `shrink-0 z-20` 固定置頂標題列與 `✕` 關閉鈕）。
-- `src/components/radar/RadarWorkspace.vue`：【雷達】版面收斂設計：預設僅展開「公司置頂公告」，「待辦雷達」、「檔期活動專案」、「新品」預設皆收合；每個標題前僅保留單一代表性 Icon；紅/黃/綠燈整併於單一「待辦雷達」卡片並於標題列右側顯示「待處理 X 件」（展開後依紅燈 ➔ 黃燈 ➔ 綠燈排序）；「新品」僅顯示標準牌價（移除各通路專屬價格）。
+- `src/components/radar/RadarWorkspace.vue`：【雷達】版面收斂設計：預設僅展開「公司置頂公告」（委託 `AnnouncementSection.vue` 管理），「待辦雷達」、「檔期活動專案」、「新品」預設皆收合；每個標題前僅保留單一代表性 Icon；紅/黃/綠燈整併於單一「待辦雷達」卡片並於標題列右側顯示「待處理 X 件」（展開後依紅燈 ➔ 黃燈 ➔ 綠燈排序）；「新品」僅顯示標準牌價（移除各通路專屬價格）。
+- `src/components/radar/AnnouncementSection.vue`：【雷達】公司置頂公告區塊元件：依 ACL（`GM` / `業務經理` / `PM`）顯示「＋ 發布佈告」與每張卡片右上角「📌 置頂/取消置頂」、「✏️ 編輯」、「🗑️ 刪除」按鈕（一般業務/助理/工讀生徹底隱藏，僅保留閱讀與「標記已讀」），內建刪除二次確認 Dialog、自動下架隱藏與頁尾最後更新/發布人資訊。
+- `src/components/radar/AnnouncementModal.vue`：發布 / 編輯公司佈告彈出視窗（嚴格遵守頂部 `✕` 置頂不被覆蓋規範；含標題必填、三級重要標籤、置頂 Toggle、選填自動下架日期、多行內容與關聯工作區跳轉選單）。
 - `src/components/products/ProductsWorkspace.vue`：【中台】工具列按鈕精簡為四字以內（`逆推計價`/`圖片裁切`/`Excel貼上`）、手機 `< 768px` 單排整合「搜尋欄 + 條碼圖示鈕 + 客戶/通路下拉選單」；表格左側商品名稱於手機端監聽 `@scroll` 實作「跟隨手指線性漸進縮窄凍結」：即時計算 `currentNameWidth = Math.max(clientWidth * 0.1, clientWidth * 0.42 - scrollLeft)` 並直接綁定 `:style` 無延遲跟手縮窄（下限 10%），移除 `line-clamp-2` 兩行硬性限制，嚴格鎖定列高與儲存格高度（`h-[76px]` / 內層 `h-[64px]`）讓商品名稱依 `max-h-full overflow-hidden break-words text-[10px] leading-tight` 自然換行多行顯示並自動截斷溢出部分。
 - `src/components/products/ProductDetailModal.vue`：商品主檔/規格完整彈窗與「⚙️ 設定顯示欄位」持久化勾選面板（已修復頂部防裁切與滑動）。
 - `src/components/products/ReversePricingModal.vue`：通路費用逆推計價試算器（依權限過濾通路、已修復頂部防裁切與滑動）。

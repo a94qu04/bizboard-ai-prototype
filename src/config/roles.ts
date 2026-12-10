@@ -12,6 +12,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     canFreezePrice: true,
     canReserveStock: true,
     canUpdateCrmProgress: true,
+    canManageAnnouncements: true,
     description: '全站最高權限：可檢視 finance_vault 機密成本、管理動態欄位與稽核日誌。',
   },
   pm: {
@@ -25,6 +26,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     canFreezePrice: true,
     canReserveStock: true,
     canUpdateCrmProgress: true,
+    canManageAnnouncements: true,
     description: '產品與定價核心權限：可檢視成本底線、配置 BOM 組合包與動態欄位。',
   },
   purchasing: {
@@ -38,6 +40,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     canFreezePrice: true,
     canReserveStock: false,
     canUpdateCrmProgress: false,
+    canManageAnnouncements: false,
     description: '採購與成本權限：可檢視進貨成本與供應商秘密返利。',
   },
   sales_manager: {
@@ -51,6 +54,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     canFreezePrice: true,
     canReserveStock: true,
     canUpdateCrmProgress: true,
+    canManageAnnouncements: true,
     description: '業務主管權限：可簽核調價、更新客戶里程碑與檢視雙欄查核台，無法存取 finance_vault 機密成本。',
   },
   senior_sales: {
@@ -64,6 +68,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     canFreezePrice: false,
     canReserveStock: true,
     canUpdateCrmProgress: true,
+    canManageAnnouncements: false,
     description: '前線資深業務：負責大華超市與 Momo，可鎖定庫存、更新客戶新品進度，機密成本於資料層隔離。',
   },
   sales_specialist: {
@@ -77,6 +82,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     canFreezePrice: false,
     canReserveStock: true,
     canUpdateCrmProgress: true,
+    canManageAnnouncements: false,
     description: '藥妝通路業務專員：負責康捷連鎖藥妝，可鎖定庫存與更新專案進度，機密成本完全隔離。',
   },
   channel_sales: {
@@ -90,6 +96,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     canFreezePrice: false,
     canReserveStock: true,
     canUpdateCrmProgress: true,
+    canManageAnnouncements: false,
     description: '電商通路業務：負責 PChome 24h 與新拓展通路，可鎖定庫存與更新專案進度，機密成本完全隔離。',
   },
   sales_assistant: {
@@ -103,6 +110,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     canFreezePrice: false,
     canReserveStock: true,
     canUpdateCrmProgress: false,
+    canManageAnnouncements: false,
     description: '助理權限：僅能查閱公開價格與協助報價單，所有價格異動強制送主管簽核。',
   },
   intern: {
@@ -116,6 +124,7 @@ export const ROLE_PERMISSIONS: Record<RoleId, RolePermission> = {
     canFreezePrice: false,
     canReserveStock: false,
     canUpdateCrmProgress: false,
+    canManageAnnouncements: false,
     description: '實習生安全鎖：零機密存取、禁止鎖定庫存，任何資料修改皆進入待核草稿隔離區。',
   },
 }
